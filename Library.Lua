@@ -181,6 +181,11 @@ local NotificationsHolder = New({
     Visible = true
 })
 
+function JustALibrary:Unload()
+    for _,Element in JustALibrary.Elements do RemoveConnections(Element) end
+    pcall(function() JustALibraryGUI:Destroy() LibraryBlur:Destroy() end)
+end
+
 function JustALibrary:Notify(GivenTable)
     local NotificationFakeFrame = New({
         ClassName = "Frame",
