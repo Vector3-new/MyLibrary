@@ -302,7 +302,7 @@ function JustALibrary:Notify(GivenTable)
 end
 
 function JustALibrary:CreateDraggableLabel(GivenText,Position)
-    local DraggableElementHolder = {}
+    local DraggableElementHolder = {Type="DraggableLabel"}
     local DraggableFrame = New({
         ClassName = "Frame",
         Name = "Draggable",
@@ -347,7 +347,7 @@ function JustALibrary:CreateDraggableLabel(GivenText,Position)
 end
 
 function JustALibrary:CreateDraggableButton(GivenText,GivenFunction,Position)
-    local DraggableElementHolder = {}
+    local DraggableElementHolder = {Type="DraggableButton"}
     local DraggableButton = New({
         ClassName = "TextButton",
         Name = "DraggableButton",
@@ -853,7 +853,7 @@ function JustALibrary:CreateWindow(GivenName)
             end)
 
             function ContentBox:AddLabel(Text)
-                local LabelHolder = {}
+                local LabelHolder = {Type="Label"}
                 local LabelText = New({
                     ClassName = "TextLabel",
                     Parent = ContentBoxFrame,
@@ -890,7 +890,7 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
             function ContentBox:AddDivider()
-                local DividerHolder = {}
+                local DividerHolder = {Type="Divider"}
                 local Divider = New({
                     ClassName = "Frame",
                     Parent = ContentBoxFrame,
@@ -913,7 +913,7 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
             function ContentBox:AddImage(GivenImage,ImageHeight)
-                local ImageHolder = {}
+                local ImageHolder = {Type="Image"}
                 local ImageLabel = New({
                     ClassName = "ImageLabel",
                     Parent = ContentBoxFrame,
@@ -940,7 +940,7 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
             function ContentBox:AddButton(GivenTable)
-                local ButtonHolder = {}
+                local ButtonHolder = {Type="Button"}
                 local ButtonFakeFrame = New({
                     ClassName = "Frame",
                     Parent = ContentBoxFrame,
@@ -1003,7 +1003,7 @@ function JustALibrary:CreateWindow(GivenName)
                         end)
                         return MobileButtonHolder
                     end
-                    local KeybindHolder = {Value = "None"}
+                    local KeybindHolder = {Value = "None",Type="KeyPicker"}
                     local KeybindFrame = New({
                         ClassName = "Frame",
                         Parent = ButtonFakeFrame,
@@ -1095,7 +1095,7 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
             function ContentBox:AddToggle(GivenTable)
-                local ToggleHolder = {Value = false}
+                local ToggleHolder = {Value = false,Type="Toggle"}
                 local ToggleFrame = New({
                     ClassName = "Frame",
                     Parent = ContentBoxFrame,
@@ -1211,7 +1211,7 @@ function JustALibrary:CreateWindow(GivenName)
                         end)
                         return MobileButtonHolder
                     end
-                    local KeybindHolder = {Value = "None"}
+                    local KeybindHolder = {Value = "None",Type="KeyPicker"}
                     local KeybindFrame = New({
                         ClassName = "Frame",
                         Parent = ToggleFrame,
@@ -1319,7 +1319,7 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
             function ContentBox:AddDropdown(GivenTable)
-                local DropdownHolder = {}
+                local DropdownHolder = {Type="Dropdown"}
                 local DropdownFrame = New({
                     ClassName = "Frame",
                     Parent = ContentBoxFrame,
@@ -1664,7 +1664,7 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
             function ContentBox:AddInput(GivenTable)
-                local InputHolder = {Value = GivenTable.Default or ""}
+                local InputHolder = {Value = GivenTable.Default or "",Type="Input"}
                 local InputFakeFrame = New({
                     ClassName = "Frame",
                     Parent = ContentBoxFrame,
@@ -1762,7 +1762,7 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
             function ContentBox:AddKeyPicker(GivenTable)
-                local KeybindHolder = {Value = "None"}
+                local KeybindHolder = {Value = "None",Type="KeyPicker"}
                 local KeybindFakeFrame = New({
                     ClassName = "Frame",
                     Parent = ContentBoxFrame,
@@ -1867,7 +1867,7 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
            function ContentBox:AddSlider(GivenTable)
-                local SliderHolder = {Value = GivenTable.Default or GivenTable.Min}
+                local SliderHolder = {Value = GivenTable.Default or GivenTable.Min,Type="Slider"}
                 local SliderFakeFrame = New({
                     ClassName = "Frame",
                     Parent = ContentBoxFrame,
