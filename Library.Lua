@@ -62,6 +62,7 @@ local function New(GivenTable)
     Object.ZIndex = GivenTable.ZIndex or 0
     Object.BorderSizePixel = 0
     if GivenTable.ClassName == "TextLabel" or GivenTable.ClassName == "TextButton" or GivenTable.ClassName == "TextBox" then
+        Object.FontFace = Font.new("rbxassetid://12187371324",Enum.FontWeight.Bold,Enum.FontStyle.Normal)
         Object.Text = GivenTable.Text or (GivenTable.ClassName == "TextLabel" and "Text" or GivenTable.ClassName == "TextBox" and "" or "Button")
         Object.TextColor3 = GivenTable.TextColor3 or Color3.fromRGB(255,255,255)
         Object.TextSize = GivenTable.TextSize or 8
