@@ -65,7 +65,7 @@ local function New(GivenTable)
         Object.FontFace = Font.new("rbxassetid://12187371324",Enum.FontWeight.Bold,Enum.FontStyle.Normal)
         Object.Text = GivenTable.Text or (GivenTable.ClassName == "TextLabel" and "Text" or GivenTable.ClassName == "TextBox" and "" or "Button")
         Object.TextColor3 = GivenTable.TextColor3 or Color3.fromRGB(255,255,255)
-        Object.TextSize = GivenTable.TextSize or 8
+        Object.TextSize = (GivenTable.TextSize or 8)+8
         Object.TextWrapped = GivenTable.TextWrapped or false
         Object.TextTruncate = GivenTable.TextTruncate or Enum.TextTruncate.AtEnd
         Object.TextScaled = GivenTable.TextScaled or false
