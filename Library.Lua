@@ -664,7 +664,7 @@ function JustALibrary:CreateWindow(GivenName)
             ClassName = "Frame",
             Parent = TabsFrame,
             Name = TabName or "Tab",
-            BackgroundColor3 = Color3.fromRGB(0,0,0),
+            BackgroundColor3 = #JustALibrary.Tabs==0 and Color3.fromRGB(100,100,100) or Color3.fromRGB(0,0,0),
             BackgroundTransparency = 0.6,
             Size = UDim2.fromOffset(50,50),
             LayoutOrder = #(TabsFrame:GetChildren()),
@@ -689,7 +689,7 @@ function JustALibrary:CreateWindow(GivenName)
             BackgroundColor3 = Color3.fromRGB(0,0,0),
             Size = UDim2.fromScale(1,1),
             CornerRadius = 8,
-            Visible = false
+            Visible = #JustALibrary.Tabs==0
         })
         local TabContentScrollingFrame = New({
             ClassName = "Frame",
