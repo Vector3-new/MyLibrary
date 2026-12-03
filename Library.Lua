@@ -1848,6 +1848,7 @@ function JustALibrary:CreateWindow(GivenName)
                 local SecondSliderFrame = New({
                     Parent = SliderFrame,
                     Name = "SecondSliderFrame",
+					BackgroundTransparency = 0,
                     BackgroundColor3 = Color3.fromRGB(255,255,255),
                     Size = UDim2.fromScale(math.clamp(((GivenTable.Default or GivenTable.Min)-GivenTable.Min)/(GivenTable.Max-GivenTable.Min),0,1) or 0,1),
                     CornerRadius = 4,
