@@ -1465,7 +1465,7 @@ function JustALibrary:CreateWindow(GivenName)
                             end
                         end
                         DropdownValue.Text = table.concat(SelectedValue, ", ")
-                        DropdownHolder.Value = SelectedValue
+                        DropdownHolder.Value = SelectedValue;
                         (GivenTable.Callback or function() end)(SelectedValue)
                     else
                         local ValueName = (typeof(Value) == "string" and Value) or (typeof(Value) == "Instance" and Value.Name) or nil
@@ -1485,7 +1485,7 @@ function JustALibrary:CreateWindow(GivenName)
                             end
                         end
                         DropdownValue.Text = SelectedValue or "---"
-                        DropdownHolder.Value = SelectedValue
+                        DropdownHolder.Value = SelectedValue;
                         (GivenTable.Callback or function() end)(SelectedValue)
                     end
                 end
@@ -1495,7 +1495,7 @@ function JustALibrary:CreateWindow(GivenName)
                         (GivenTable.Callback or function() end)(SelectedValue)
                     else
                         SelectedValue = nil
-                        DropdownHolder.Value = SelectedValue
+                        DropdownHolder.Value = SelectedValue;
                         (GivenTable.Callback or function() end)(SelectedValue)
                     end
                     DropdownValue.Text = "---"
@@ -1644,12 +1644,12 @@ function JustALibrary:CreateWindow(GivenName)
 
                 if not GivenTable.Finished then
                     table.insert(Connections,Input:GetPropertyChangedSignal("Text"):Connect(function()
-                        InputHolder.Value = Input.Text
+                        InputHolder.Value = Input.Text;
                         (GivenTable.Callback or function() end)(Input.Text)
                     end))
                 else
                     table.insert(Connections,Input.FocusLost:Connect(function()
-                        InputHolder.Value = Input.Text
+                        InputHolder.Value = Input.Text;
                         (GivenTable.Callback or function() end)(Input.Text)
                     end))
                 end
