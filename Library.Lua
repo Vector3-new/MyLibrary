@@ -1,5 +1,6 @@
 while not game:IsLoaded() do task.wait() end
-local Icons = loadstring(game:HttpGet("https://raw.githubusercontent.com/Vector3-new/MyLibrary/refs/heads/main/Icons.Lua"))()
+local Success,Icons = pcall(function() return loadstring(game:HttpGet("https://raw.githubusercontent.com/Vector3-new/MyLibrary/refs/heads/main/Icons.Lua"))() end)
+if not Success then error("Failed to load icons") return end
 local Lighting = game:GetService("Lighting")
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
@@ -25,10 +26,11 @@ local BlacklistedKeys = {
     "Left",
     "Down",
     "Right",
-    "Slash"
+    "Slash",
+    "Backspace"
 }
 local JustALibraryGUI = CoreGui:FindFirstChild("JustALibrary")
-if JustALibraryGUI then JustALibraryGUI:Destroy() end
+if JustALibraryGUI then return end
 JustALibraryGUI = Instance.new("ScreenGui",CoreGui)
 JustALibraryGUI.Name = "JustALibrary"
 
@@ -51,13 +53,14 @@ local function New(GivenTable)
         Object = Instance.new(GivenTable.ClassName or "Frame",GivenTable.Parent)
     end
     Object.Name = GivenTable.Name or Object.ClassName
-    Object.Visible = GivenTable.Visible
+    Object.Visible = GivenTable.Visible or false
     Object.BackgroundColor3 = GivenTable.BackgroundColor3 or Color3.fromRGB(0,0,0)
     Object.BackgroundTransparency = GivenTable.BackgroundTransparency or 1
     Object.AnchorPoint = GivenTable.AnchorPoint or Vector2.new(0,0)
     Object.Size = GivenTable.Size or UDim2.new(0,0,0,0)
     Object.AutomaticSize = GivenTable.AutomaticSize or Enum.AutomaticSize.None
     Object.Position = GivenTable.Position or UDim2.new(0,0,0,0)
+    Object.Rotation = GivenTable.Rotation or 0
     Object.LayoutOrder = GivenTable.LayoutOrder or 0
     Object.ZIndex = GivenTable.ZIndex or 0
     Object.BorderSizePixel = 0
@@ -78,7 +81,6 @@ local function New(GivenTable)
         Object.PlaceholderColor3 = GivenTable.PlaceholderColor3 or Color3.fromRGB(178,178,178)
         Object.ClearTextOnFocus = GivenTable.ClearTextOnFocus or false
         Object.MultiLine = GivenTable.MultiLine or false
-        Object.TextEditable = GivenTable.TextEditable or true
     end
     if GivenTable.ClassName == "ImageLabel" or GivenTable.ClassName == "ImageButton" then
         Object.Image = GivenTable.Image or ""
@@ -90,9 +92,12 @@ local function New(GivenTable)
         local UICorner = Instance.new("UICorner",Object)
         UICorner.CornerRadius = UDim.new(0,GivenTable.CornerRadius)
     end
-    if GivenTable.Padding then
+    if GivenTable.PaddingConfig then
         local UIPadding = Instance.new("UIPadding",Object)
-        UIPadding.PaddingBottom = UDim.new(0,GivenTable.Padding)
+        UIPadding.PaddingBottom = UDim.new(0,GivenTable.PaddingConfig.Bottom or 0)
+        UIPadding.PaddingLeft = UDim.new(0,GivenTable.PaddingConfig.Left or 0)
+        UIPadding.PaddingRight = UDim.new(0,GivenTable.PaddingConfig.Right or 0)
+        UIPadding.PaddingTop = UDim.new(0,GivenTable.PaddingConfig.Top or 0)
     end
     if GivenTable.UIStrokeConfig then
         local UIStroke = Instance.new("UIStroke",Object)
@@ -111,13 +116,15 @@ local function New(GivenTable)
     return Object
 end
 
-local function RemoveConnections(Element)
-    if not JustALibrary.Connections[Element] then return end
-    for _,Connection in JustALibrary.Connections[Element] do Connection:Disconnect() end
-    JustALibrary.Connections[Element] = nil
+local function RemoveConnections(Item)
+    if not JustALibrary.Connections[Item] then return end
+    for _,Connection in JustALibrary.Connections[Item] do Connection:Disconnect() end
+    JustALibrary.Connections[Item] = nil
 end
+
 local IsElementDragging = false
 local function MakeDraggable(GivenFrame)
+    if GivenFrame.ClassName ~= "Frame" and GivenFrame.ClassName ~= "TextButton" then return end
     RemoveConnections(GivenFrame)
     local ConnectionsTable = {}
     JustALibrary.Connections[GivenFrame] = ConnectionsTable
@@ -129,7 +136,7 @@ local function MakeDraggable(GivenFrame)
             IsDragging = true
         end
     end))
-     table.insert(ConnectionsTable,UserInputService.InputChanged:Connect(function(Input)
+    table.insert(ConnectionsTable,UserInputService.InputChanged:Connect(function(Input)
         if not IsElementDragging and IsDragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
             Offset = Input.Position-CursorPosition
             TweenService:Create(GivenFrame,TweenInfo.new(0.05),{Position = UDim2.fromOffset(FramePosition.X+Offset.X,FramePosition.Y+Offset.Y)}):Play()
@@ -144,15 +151,13 @@ local ModalElement = New({
     ClassName = "TextButton",
     Parent = JustALibraryGUI,
     Name = "ModalElement",
-    BackgroundTransparency = 1,
     Size = UDim2.fromScale(1,1),
     ZIndex = -999,
-    Text = "",
+	Text = "",
     Visible = true
 }) ModalElement.Modal = true
 
 local Cursor = New({
-    ClassName = "Frame",
     Parent = JustALibraryGUI,
     Name = "Cursor",
     BackgroundColor3 = Color3.fromRGB(255,255,255),
@@ -161,44 +166,36 @@ local Cursor = New({
     Size = UDim2.fromOffset(5,5),
     ZIndex = 999,
     CornerRadius = 8,
-    Visible = true
+    Visible = not JustALibrary.IsMobile
 }) local CursorStroke = Instance.new("UIStroke",Cursor)
 CursorStroke.Color = Color3.fromRGB(0,0,0)
 CursorStroke.Thickness = 1
-Mouse.Move:Connect(function() Cursor.Position = UDim2.fromOffset(Mouse.X,Mouse.Y) end)
+JustALibrary.Connections[Cursor] = {Mouse.Move:Connect(function() Cursor.Position = UDim2.fromOffset(Mouse.X,Mouse.Y) end)}   
 
 local NotificationsHolder = New({
-    ClassName = "Frame",
     Parent = JustALibraryGUI,
     Name = "NotificationsHolder",
-    BackgroundTransparency = 1,
     AnchorPoint = Vector2.new(1,1),
     Position = UDim2.new(1,-10,1,-10),
     Size = UDim2.new(0,300,1,0),
-    ListLayoutConfig = {
-        Padding = UDim.new(0,5),
-        VerticalAlignment = Enum.VerticalAlignment.Bottom
-    },
+    ListLayoutConfig = {Padding = UDim.new(0,5),VerticalAlignment = Enum.VerticalAlignment.Bottom},
     Visible = true
 })
 
 function JustALibrary:Unload()
-    for _,Element in JustALibrary.Elements do RemoveConnections(Element) end
+    for Item in JustALibrary.Connections do RemoveConnections(Item) end
     pcall(function() JustALibraryGUI:Destroy() LibraryBlur:Destroy() end)
 end
 
 function JustALibrary:Notify(GivenTable)
     local NotificationFakeFrame = New({
-        ClassName = "Frame",
         Name = "NotificationFakeFrame",
-        BackgroundTransparency = 1,
         Size = UDim2.new(1,0,0,0),
         AutomaticSize = Enum.AutomaticSize.Y,
         ZIndex = 999,
         Visible = true
     })
     local NotificationFrame = New({
-        ClassName = "Frame",
         Parent = NotificationFakeFrame,
         Name = "NotificationFrame",
         BackgroundColor3 = Color3.fromRGB(0,0,0),
@@ -207,33 +204,22 @@ function JustALibrary:Notify(GivenTable)
         Size = UDim2.new(1,0,0,0),
         AutomaticSize = Enum.AutomaticSize.Y,
         CornerRadius = 8,
+        PaddingConfig = {Top = 8,Bottom = 8,Left = 10,Right = 10},
         ListLayoutConfig = {SortOrder = Enum.SortOrder.LayoutOrder,HorizontalAlignment = Enum.HorizontalAlignment.Center},
         Visible = true
     })
-    local NotificationPadding = Instance.new("UIPadding",NotificationFrame)
-    NotificationPadding.PaddingTop = UDim.new(0,8)
-    NotificationPadding.PaddingBottom = UDim.new(0,8)
-    NotificationPadding.PaddingLeft = UDim.new(0,10)
-    NotificationPadding.PaddingRight = UDim.new(0,10)
     local NotificationTopFrame = New({
-        ClassName = "Frame",
         Parent = NotificationFrame,
         Name = "NotificationTopFrame",
-        BackgroundTransparency = 1,
         Size = UDim2.new(1,0,0,20),
         LayoutOrder = #(NotificationFrame:GetChildren()),
-        ListLayoutConfig = {
-            Padding = UDim.new(0,8),
-            FillDirection = Enum.FillDirection.Horizontal,
-            VerticalAlignment = Enum.VerticalAlignment.Center
-        },
+        ListLayoutConfig = {Padding = UDim.new(0,8),FillDirection = Enum.FillDirection.Horizontal,VerticalAlignment = Enum.VerticalAlignment.Center},
         Visible = true
     })
     local NotificationIcon = New({
         ClassName = "ImageLabel",
         Parent = NotificationTopFrame,
         Name = "NotificationIcon",
-        BackgroundTransparency = 1,
         Size = UDim2.new(0,20,0,20),
         LayoutOrder = #(NotificationTopFrame:GetChildren()),
         Image = GivenTable.Icon and Icons.assets[GivenTable.Icon] or Icons.assets["lucide-bell-ring"],
@@ -244,7 +230,6 @@ function JustALibrary:Notify(GivenTable)
         ClassName = "TextLabel",
         Parent = NotificationTopFrame,
         Name = "NotificationTitle",
-        BackgroundTransparency = 1,
         Size = UDim2.new(1,-101,1,0),
         LayoutOrder = #(NotificationTopFrame:GetChildren()),
         TextColor3 = Color3.fromRGB(255,255,255),
@@ -258,7 +243,6 @@ function JustALibrary:Notify(GivenTable)
         Parent = NotificationTopFrame,
         Name = "NotificationTimeLabel",
         LayoutOrder = #(NotificationTopFrame:GetChildren()),
-        BackgroundTransparency = 1,
         Size = UDim2.new(0,75,0,20),
         TextColor3 = Color3.fromRGB(200,200,200),
         TextSize = 12,
@@ -270,7 +254,6 @@ function JustALibrary:Notify(GivenTable)
         ClassName = "TextLabel",
         Parent = NotificationFrame,
         Name = "NotificationContent",
-        BackgroundTransparency = 1,
         LayoutOrder = #(NotificationFrame:GetChildren()),
         Size = UDim2.fromScale(1,0),
         AutomaticSize = Enum.AutomaticSize.Y,
@@ -279,11 +262,10 @@ function JustALibrary:Notify(GivenTable)
         TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left,
         Text = GivenTable.Content or "Hello World!",
-        Padding = 5,
+        PaddingConfig = {Bottom = 5},
         Visible = true
     })
     local NotificationTimeFrame = New({
-        ClassName = "Frame",
         Parent = NotificationFrame,
         Name = "NotificationTime",
         BackgroundColor3 = GivenTable.IconColor3 or Color3.fromRGB(255,255,255),
@@ -298,7 +280,8 @@ function JustALibrary:Notify(GivenTable)
         NotificationSound.SoundId = "rbxassetid://"..GivenTable.Sound
         NotificationSound.Volume = GivenTable.SoundVolume or 1
         NotificationSound:Play()
-    end NotificationFakeFrame.Parent = NotificationsHolder
+    end
+    NotificationFakeFrame.Parent = NotificationsHolder
     task.spawn(function()
         TweenService:Create(NotificationFrame,TweenInfo.new(0.75,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Position = UDim2.fromScale(0,0)}):Play()
         TweenService:Create(NotificationTimeFrame,TweenInfo.new(GivenTable.Time or 3),{Size = UDim2.new(1,0,0,3)}):Play() task.wait(GivenTable.Time or 3)
@@ -310,7 +293,6 @@ end
 function JustALibrary:CreateDraggableLabel(GivenText,Position)
     local DraggableElementHolder = {Type="DraggableLabel"}
     local DraggableFrame = New({
-        ClassName = "Frame",
         Name = "Draggable",
         Parent = JustALibraryGUI,
         BackgroundColor3 = Color3.fromRGB(0,0,0),
@@ -325,20 +307,15 @@ function JustALibrary:CreateDraggableLabel(GivenText,Position)
         ClassName = "TextLabel",
         Parent = DraggableFrame,
         Name = "DraggableLabelText",
-        BackgroundTransparency = 1,
         Size = UDim2.new(1,0,0,30),
         AutomaticSize = Enum.AutomaticSize.X,
         TextColor3 = Color3.fromRGB(255,255,255),
         TextScaled = true,
         TextXAlignment = Enum.TextXAlignment.Left,
         Text = GivenText or "",
+        PaddingConfig = {Bottom = 5,Top = 5,Left = 5,Right = 5},
         Visible = true
-    }) local TextPadding = Instance.new("UIPadding",DraggableText)
-    TextPadding.PaddingTop = UDim.new(0,5)
-    TextPadding.PaddingBottom = UDim.new(0,5)
-    TextPadding.PaddingLeft = UDim.new(0,5)
-    TextPadding.PaddingRight = UDim.new(0,5)
-    MakeDraggable(DraggableFrame)
+    }) MakeDraggable(DraggableFrame)
 
     function DraggableElementHolder:SetText(Text)
         DraggableText.Text = Text or ""
@@ -347,13 +324,15 @@ function JustALibrary:CreateDraggableLabel(GivenText,Position)
         DraggableFrame.Visible = Boolean
     end
     function DraggableElementHolder:Destroy()
+        RemoveConnections(DraggableFrame)
         DraggableFrame:Destroy()
     end
     return DraggableElementHolder
 end
 
 function JustALibrary:CreateDraggableButton(GivenText,GivenFunction,Position)
-    local DraggableElementHolder = {Type="DraggableButton"}
+    local DraggableElementHolder,Connections = {Type="DraggableButton"},{}
+    JustALibrary.Connections[DraggableElementHolder] = Connections
     local DraggableButton = New({
         ClassName = "TextButton",
         Name = "DraggableButton",
@@ -367,15 +346,11 @@ function JustALibrary:CreateDraggableButton(GivenText,GivenFunction,Position)
         TextScaled = true,
         TextXAlignment = Enum.TextXAlignment.Center,
         Text = GivenText or "",
+        PaddingConfig = {Bottom = 5,Top = 5,Left = 5,Right = 5},
         CornerRadius = 8,
         Visible = true
-    }) DraggableButton.MouseButton1Click:Connect(GivenFunction or function() end)
-    local ButtonPadding = Instance.new("UIPadding",DraggableButton)
-    ButtonPadding.PaddingTop = UDim.new(0,5)
-    ButtonPadding.PaddingBottom = UDim.new(0,5)
-    ButtonPadding.PaddingLeft = UDim.new(0,5)
-    ButtonPadding.PaddingRight = UDim.new(0,5)
-    MakeDraggable(DraggableButton)
+    }) MakeDraggable(DraggableButton)
+    table.insert(Connections,DraggableButton.MouseButton1Click:Connect(GivenFunction or function() end))
 
     function DraggableElementHolder:SetText(Text)
         DraggableButton.Text = Text or ""
@@ -384,31 +359,31 @@ function JustALibrary:CreateDraggableButton(GivenText,GivenFunction,Position)
         DraggableButton.Visible = Boolean
     end
     function DraggableElementHolder:Destroy()
+        RemoveConnections(DraggableButton)
         DraggableButton:Destroy()
     end
     return DraggableElementHolder
 end
 
 function JustALibrary:CreateWindow(GivenName)
-    local Window = {}
+    local Window,Connections = {},{}
+    JustALibrary.Connections[Window] = Connections
     local WindowFrame = New({
-        ClassName = "Frame",
         Parent = JustALibraryGUI,
         Name = "WindowFrame",
         Size = UDim2.fromOffset(550,450),
         Position = UDim2.new(0.5,-550/2,0.5,-450/2),
-        BackgroundTransparency = 1,
-        Active = true,
         Visible = true
     }) MakeDraggable(WindowFrame)
     local WindowTitle = New({
-        ClassName = "Frame",
+        ClassName = "TextButton",
         Parent = WindowFrame,
         Name = "WindowTitle",
         Size = UDim2.new(0.2,0,0,50),
         Position = UDim2.new(0,0,0,-60),
         BackgroundColor3 = Color3.fromRGB(0,0,0),
         BackgroundTransparency = 0.6,
+        Text = "",
         CornerRadius = 8,
         Visible = true
     })
@@ -416,7 +391,6 @@ function JustALibrary:CreateWindow(GivenName)
         ClassName = "TextLabel",
         Parent = WindowTitle,
         Name = "WindowTitleText",
-        BackgroundTransparency = 1,
         Size = UDim2.fromScale(0.8,0.8),
         Position = UDim2.fromScale(0.1,0.1),
         TextScaled = true,
@@ -424,17 +398,7 @@ function JustALibrary:CreateWindow(GivenName)
         Text = GivenName or "Window",
         Visible = true
     })
-    local WindowTitleButton = New({
-        ClassName = "TextButton",
-        Parent = WindowTitle,
-        Name = "WindowTitleButton",
-        BackgroundTransparency = 1,
-        Size = UDim2.fromScale(1,1),
-        Text = "",
-        Visible = true
-    })
     local TabsDivider = New({
-        ClassName = "Frame",
         Parent = WindowFrame,
         Name = "TabsDivider",
         Position = UDim2.new(0.2,8,0,-60),
@@ -445,24 +409,15 @@ function JustALibrary:CreateWindow(GivenName)
         Visible = true
     })
     local TabsFrame = New({
-        ClassName = "Frame",
         Parent = WindowFrame,
         Name = "TabsFrame",
-        BackgroundTransparency = 1,
         Position = UDim2.new(0.2,21,0,-60),
         Size = UDim2.new(0,math.max(0,WindowFrame.AbsoluteSize.X*0.8-94),0,50),
-        ScrollingConfig = {
-            ScrollingDirection = "X"
-        },
-        ListLayoutConfig = {
-            Padding = UDim.new(0,5),
-            FillDirection = Enum.FillDirection.Horizontal,
-            SortOrder = Enum.SortOrder.LayoutOrder
-        },
+        ScrollingConfig = {ScrollingDirection = "X"},
+        ListLayoutConfig = {Padding = UDim.new(0,5),FillDirection = Enum.FillDirection.Horizontal,SortOrder = Enum.SortOrder.LayoutOrder},
         Visible = true
     })
     local SecondTabsDivider = New({
-        ClassName = "Frame",
         Parent = WindowFrame,
         Name = "SecondTabsDivider",
         AnchorPoint = Vector2.new(1,0),
@@ -474,7 +429,6 @@ function JustALibrary:CreateWindow(GivenName)
         Visible = true
     })
     local NotificationsFrame = New({
-        ClassName = "Frame",
         Parent = WindowFrame,
         Name = "NotificationsFrame",
         AnchorPoint = Vector2.new(1,0),
@@ -488,7 +442,6 @@ function JustALibrary:CreateWindow(GivenName)
     local NotificationsIcon = New({
         ClassName = "ImageLabel",
         Parent = NotificationsFrame,
-        BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(0.5,0.5),
         Position = UDim2.new(0.5,0,0.5,1),
         Size = UDim2.fromOffset(30,30),
@@ -499,13 +452,11 @@ function JustALibrary:CreateWindow(GivenName)
         ClassName = "TextButton",
         Parent = NotificationsFrame,
         Name = "NotificationsFrameButton",
-        BackgroundTransparency = 1,
         Size = UDim2.fromScale(1,1),
         Text = "",
         Visible = true
     })
     local NotificationsContentFrame = New({
-        ClassName = "Frame",
         Parent = WindowFrame,
         Name = "NotificationsContentFrame",
         Size = UDim2.fromScale(1,0.9),
@@ -513,19 +464,10 @@ function JustALibrary:CreateWindow(GivenName)
         BackgroundTransparency = 0.6,
         CornerRadius = 8,
         Visible = false,
-        ScrollingConfig = {
-            ScrollingDirection = "Y"
-        },
-        ListLayoutConfig = {
-            Padding = UDim.new(0,5),
-            SortOrder = Enum.SortOrder.LayoutOrder
-        }
+        PaddingConfig = {Top = 5,Bottom = 5,Left = 5,Right = 5},
+        ScrollingConfig = {ScrollingDirection = "Y"},
+        ListLayoutConfig = {Padding = UDim.new(0,5),SortOrder = Enum.SortOrder.LayoutOrder}
     })
-    local NotificationsContentPadding = Instance.new("UIPadding",NotificationsContentFrame)
-    NotificationsContentPadding.PaddingTop = UDim.new(0,5)
-    NotificationsContentPadding.PaddingBottom = UDim.new(0,5)
-    NotificationsContentPadding.PaddingLeft = UDim.new(0,5)
-    NotificationsContentPadding.PaddingRight = UDim.new(0,5)
     local SearchNotificationsInput = New({
         ClassName = "TextBox",
         Parent = WindowFrame,
@@ -559,7 +501,6 @@ function JustALibrary:CreateWindow(GivenName)
         Visible = false
     })
     local WindowResizeFrame = New({
-        ClassName = "Frame",
         Parent = WindowFrame,
         Name = "WindowResizeFrame",
         BackgroundTransparency = 0.6,
@@ -569,27 +510,29 @@ function JustALibrary:CreateWindow(GivenName)
         Position = UDim2.new(1,15,1,15),
         CornerRadius = 8,
         Visible = true
-    }) local IsResizing,ResizeStartCursorPos,WindowSize = false
-    WindowResizeFrame.InputBegan:Connect(function(Input)
+    })
+    local IsResizing,ResizeStartCursorPos,WindowSize = false
+    table.insert(Connections,WindowResizeFrame.InputBegan:Connect(function(Input)
         if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
             IsResizing = true IsElementDragging = true ResizeStartCursorPos = Input.Position WindowSize = WindowFrame.AbsoluteSize
         end
-    end)
-    UserInputService.InputChanged:Connect(function(Input)
+    end))
+    table.insert(Connections,UserInputService.InputChanged:Connect(function(Input)
         if IsResizing and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
             WindowFrame.Size = UDim2.fromOffset(math.clamp(WindowSize.X+Input.Position.X-ResizeStartCursorPos.X,400,1000),math.clamp(WindowSize.Y+Input.Position.Y-ResizeStartCursorPos.Y,300,900))
             TabsFrame.Size = UDim2.new(0,math.max(0,math.clamp(WindowSize.X+Input.Position.X-ResizeStartCursorPos.X,400,1000)*0.8-94),0,50)
         end
-    end)
-    UserInputService.InputEnded:Connect(function(Input)
+    end))
+    table.insert(Connections,UserInputService.InputEnded:Connect(function(Input)
         if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
             if IsResizing then IsResizing = false IsElementDragging = false end
         end
-    end) local ShowWindowButton 
+    end))
+    local ShowWindowButton 
     function Window:ToggleVisible()
         WindowFrame.Visible = not WindowFrame.Visible
         ModalElement.Visible = WindowFrame.Visible
-        Cursor.Visible = WindowFrame.Visible
+        Cursor.Visible = not JustALibrary.IsMobile and WindowFrame.Visible
         if JustALibrary.IsMobile then ShowWindowButton:SetVisible(not WindowFrame.Visible) end
         if WindowFrame.Visible then
             TweenService:Create(LibraryBlur,TweenInfo.new(0.1,Enum.EasingStyle.Linear),{Size = 12}):Play()
@@ -598,23 +541,26 @@ function JustALibrary:CreateWindow(GivenName)
         end
     end
     ShowWindowButton = JustALibrary:CreateDraggableButton("Show Window",function() Window:ToggleVisible() end,UDim2.fromOffset(25,25)) ShowWindowButton:SetVisible(false)
-    WindowTitleButton.MouseButton1Click:Connect(function() Window:ToggleVisible() end)
+    table.insert(Connections,WindowTitle.MouseButton1Click:Connect(function() Window:ToggleVisible() end))
 
-    NotificationsFrameButton.MouseButton1Click:Connect(function()
+    table.insert(Connections,NotificationsFrameButton.MouseButton1Click:Connect(function()
         if not NotificationsContentFrame.Visible then
-            for _,TabFrames in TabsFrame:GetChildren() do
-                if TabFrames:IsA("Frame") then WindowFrame[TabFrames.Name].Visible = false TweenService:Create(TabFrames,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(0,0,0)}):Play()
-                    for _,Frame in WindowFrame[TabFrames.Name]:GetChildren() do if Frame:IsA("ScrollingFrame") then Frame.Position = UDim2.new(Frame.Position.X.Scale,Frame.Position.X.Offset,Frame.Position.Y.Scale,0) end end
+            for Holder,Table in JustALibrary.Tabs do
+                if Table.Tab and Table.Content then
+                    TweenService:Create(Table.Tab,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(0,0,0)}):Play()
+                    Table.Content.Visible = false
                 end
             end
-            NotificationsContentFrame.Visible = true SearchNotificationsInput.Visible = true NotificationsClearAllButton.Visible = true
+            NotificationsContentFrame.Visible = true
+            SearchNotificationsInput.Visible = true
+            NotificationsClearAllButton.Visible = true
             TweenService:Create(NotificationsFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(100,100,100)}):Play()
         end
-    end)
-    NotificationsFrameButton:GetPropertyChangedSignal("GuiState"):Connect(function()
+    end))
+    table.insert(Connections,NotificationsFrameButton:GetPropertyChangedSignal("GuiState"):Connect(function()
         if NotificationsFrameButton.GuiState == Enum.GuiState.Hover then TweenService:Create(NotificationsIcon,TweenInfo.new(0.1),{Size = UDim2.fromOffset(35,35)}):Play()
         else TweenService:Create(NotificationsIcon,TweenInfo.new(0.1),{Size = UDim2.fromOffset(30,30)}):Play() end
-    end)
+    end))
     local function NormalizeText(Search)
         return (string.lower(Search):gsub("%s+",""))
     end
@@ -636,127 +582,107 @@ function JustALibrary:CreateWindow(GivenName)
                 end Notify.Visible = IsMatchFound
             end
         end
-    end SearchNotificationsInput:GetPropertyChangedSignal("Text"):Connect(function() Search(SearchNotificationsInput.Text) end)
+    end table.insert(Connections,SearchNotificationsInput:GetPropertyChangedSignal("Text"):Connect(function() Search(SearchNotificationsInput.Text) end))
 
-    NotificationsClearAllButton.MouseButton1Click:Connect(function()
+    table.insert(Connections,NotificationsClearAllButton.MouseButton1Click:Connect(function()
         for _,Notifications in NotificationsContentFrame:GetChildren() do
             if Notifications:IsA("Frame") then
                 TweenService:Create(Notifications.NotificationFrame,TweenInfo.new(0.3,Enum.EasingStyle.Quint,Enum.EasingDirection.In),{Position = UDim2.fromScale(1.1,0)}):Play()
-                task.spawn(function() task.wait(0.6) Notifications:Destroy() end) task.wait(0.05)
+                task.spawn(function() task.wait(0.6) Notifications:Destroy() end)
             end
         end
-    end)
-    NotificationsHolder.ChildAdded:Connect(function(Notification)
-        local NewNotification = Notification:Clone()
-        if NewNotification.NotificationFrame:FindFirstChild("Sound") then NewNotification.NotificationFrame.Sound:Destroy() end
-        if NewNotification.NotificationFrame:FindFirstChild("NotificationTime") then NewNotification.NotificationFrame.NotificationTime:Destroy() end
-        if NewNotification.NotificationFrame.NotificationContent:FindFirstChild("UIPadding") then NewNotification.NotificationFrame.NotificationContent.UIPadding:Destroy() end
-        NewNotification.LayoutOrder = #(NotificationsContentFrame:GetChildren())
-        NewNotification.NotificationFrame.Position = UDim2.fromScale(-1.1,0)
-        NewNotification.NotificationFrame.Size = UDim2.fromScale(1,1)
-        NewNotification.Parent = NotificationsContentFrame
-        TweenService:Create(NewNotification.NotificationFrame,TweenInfo.new(0.75,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Position = UDim2.fromScale(0,0)}):Play()
-    end)
+    end))
 
-    function Window:AddTab(TabName,TabIcon)
-        local Tab = {}
+    table.insert(Connections,NotificationsHolder.ChildAdded:Connect(function(Notification)
+        local Frame = Notification:FindFirstChild("NotificationFrame") if not Frame then return end
+        local Content = Frame:FindFirstChild("NotificationContent") if not Content then return end
+        local NewNotification = Notification:Clone()
+        local NewFrame = NewNotification:FindFirstChild("NotificationFrame")
+        local TimeBar,Sound = NewFrame:FindFirstChild("NotificationTime"),NewFrame:FindFirstChild("Sound") if TimeBar then TimeBar:Destroy() end if Sound then Sound:Destroy() end
+        local NewContent = NewFrame:FindFirstChild("NotificationContent")
+        local Padding = NewContent:FindFirstChild("UIPadding") if Padding then Padding:Destroy() end
+        NewFrame.Size = UDim2.fromScale(1,0)
+        NewFrame.Position = UDim2.fromScale(-1.1,0)
+        NewNotification.LayoutOrder = #(NotificationsContentFrame:GetChildren())
+        NewNotification.Parent = NotificationsContentFrame
+        TweenService:Create(NewFrame,TweenInfo.new(0.75,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Position = UDim2.fromScale(0,0)}):Play()
+    end))
+
+    function Window:AddTab(_,GivenTabIcon)
+        local Tab,Connections,IsFirstTab = {},{},not TabsFrame:FindFirstChild("Tab")
+        JustALibrary.Connections[Tab] = Connections
         local TabFrame = New({
-            ClassName = "Frame",
+            ClassName = "TextButton",
             Parent = TabsFrame,
-            Name = TabName or "Tab",
-            BackgroundColor3 = #JustALibrary.Tabs==0 and Color3.fromRGB(100,100,100) or Color3.fromRGB(0,0,0),
+            Name = "Tab",
+            BackgroundColor3 = IsFirstTab and Color3.fromRGB(100,100,100) or Color3.fromRGB(0,0,0),
             BackgroundTransparency = 0.6,
             Size = UDim2.fromOffset(50,50),
             LayoutOrder = #(TabsFrame:GetChildren()),
             CornerRadius = 8,
+            Text = "",
             Visible = true
         })
         local TabIcon = New({
             ClassName = "ImageLabel",
             Parent = TabFrame,
-            BackgroundTransparency = 1,
             AnchorPoint = Vector2.new(0.5,0.5),
             Position = UDim2.fromScale(0.5,0.5),
             Size = UDim2.fromOffset(30,30),
-            Image = TabIcon and Icons.assets[TabIcon] or "",
+            Image = GivenTabIcon and Icons.assets[GivenTabIcon] or "",
             Visible = true
         })
         local TabContentFrame = New({
-            ClassName = "Frame",
             Parent = WindowFrame,
-            Name = TabName or "Tab",
+            Name = "Tab",
             BackgroundTransparency = 0.6,
             BackgroundColor3 = Color3.fromRGB(0,0,0),
             Size = UDim2.fromScale(1,1),
             CornerRadius = 8,
-            Visible = #JustALibrary.Tabs==0
+            Visible = IsFirstTab
         })
         local TabContentScrollingFrame = New({
-            ClassName = "Frame",
             Parent = TabContentFrame,
             Name = "TabContentScrollingFrame",
             Size = UDim2.new(0.5,-7,1,-10),
-            Position = UDim2.fromOffset(5,0),
-            BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(5,5),
             ScrollingConfig = {ScrollingDirection = "Y"},
-            ListLayoutConfig = {
-                Padding = UDim.new(0,4),
-                SortOrder = Enum.SortOrder.LayoutOrder
-            },
+            ListLayoutConfig = {Padding = UDim.new(0,4),SortOrder = Enum.SortOrder.LayoutOrder},
             Visible = true
         })
         local SecondTabContentScrollingFrame = New({
-            ClassName = "Frame",
             Parent = TabContentFrame,
             Name = "SecondTabContentScrollingFrame",
             AnchorPoint = Vector2.new(1,0),
             Size = UDim2.new(0.5,-7,1,-10),
-            Position = UDim2.new(1,-5,0,0),
-            BackgroundTransparency = 1,
+            Position = UDim2.new(1,-5,0,5),
             ScrollingConfig = {ScrollingDirection = "Y"},
-            ListLayoutConfig = {
-                Padding = UDim.new(0,4),
-                SortOrder = Enum.SortOrder.LayoutOrder
-            },
+            ListLayoutConfig = {Padding = UDim.new(0,4),SortOrder = Enum.SortOrder.LayoutOrder},
             Visible = true
         })
-        local TabButton = New({
-            ClassName = "TextButton",
-            Parent = TabFrame,
-            Name = "TabButton",
-            BackgroundTransparency = 1,
-            Size = UDim2.fromScale(1,1),
-            Text = "",
-            Visible = true
-        })
-        TabButton.MouseButton1Click:Connect(function()
-            NotificationsContentFrame.Visible = false SearchNotificationsInput.Visible = false NotificationsClearAllButton.Visible = false
+
+        table.insert(Connections,TabFrame.MouseButton1Click:Connect(function()
+            NotificationsContentFrame.Visible = false
+            SearchNotificationsInput.Visible = false
+            NotificationsClearAllButton.Visible = false
             TweenService:Create(NotificationsFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(0,0,0)}):Play()
-            for _,TabFrames in TabsFrame:GetChildren() do
-                if TabFrames:IsA("Frame") then
-                    if TabFrames == TabFrame then
-                        WindowFrame[TabFrames.Name].Visible = true
-                        for _,Frame in WindowFrame[TabFrames.Name]:GetChildren() do if Frame:IsA("ScrollingFrame") then
-                            TweenService:Create(Frame,TweenInfo.new(0.2),{Position = UDim2.new(Frame.Position.X.Scale,Frame.Position.X.Offset,Frame.Position.Y.Scale,5)}):Play()
-                        end end TweenService:Create(TabFrames,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(100,100,100)}):Play()
-                    else
-                        WindowFrame[TabFrames.Name].Visible = false
-                        for _,Frame in WindowFrame[TabFrames.Name]:GetChildren() do if Frame:IsA("ScrollingFrame") then Frame.Position = UDim2.new(Frame.Position.X.Scale,Frame.Position.X.Offset,Frame.Position.Y.Scale,0) end end
-                        TweenService:Create(TabFrames,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(0,0,0)}):Play()
-                    end
+            for Holder,Table in JustALibrary.Tabs do
+                if Table.Tab and Table.Content then
+                    TweenService:Create(Table.Tab,TweenInfo.new(0.25),{BackgroundColor3 = Holder == Tab and Color3.fromRGB(100,100,100) or Color3.fromRGB(0,0,0)}):Play()
+                    Table.Content.Visible = Holder == Tab
                 end
             end
-        end)
-        TabButton:GetPropertyChangedSignal("GuiState"):Connect(function()
-            if TabButton.GuiState == Enum.GuiState.Hover then TweenService:Create(TabIcon,TweenInfo.new(0.1),{Size = UDim2.fromOffset(35,35)}):Play()
-            else TweenService:Create(TabIcon,TweenInfo.new(0.1),{Size = UDim2.fromOffset(30,30)}):Play() end
-        end)
+        end))
+
+        table.insert(Connections,TabFrame:GetPropertyChangedSignal("GuiState"):Connect(function()
+            TweenService:Create(TabIcon,TweenInfo.new(0.1),{Size = TabFrame.GuiState == Enum.GuiState.Hover and UDim2.fromOffset(35,35) or UDim2.fromOffset(30,30)}):Play()
+        end))
 
         function Tab:AddContentBox(GivenName,GivenSide,GivenIcon)
-            local ContentBox = {HiddenElements = {}}
+            local ContentBox,Connections = {HiddenElements = {}},{}
+            JustALibrary.Connections[ContentBox] = Connections
             local GivenParent = GivenSide == "Right" and SecondTabContentScrollingFrame or TabContentScrollingFrame
             local ContentBoxFrame = New({
-                ClassName = "Frame",
                 Parent = GivenParent,
                 Name = GivenName,
                 Size = UDim2.new(1,0,0,30),
@@ -764,20 +690,12 @@ function JustALibrary:CreateWindow(GivenName)
                 BackgroundColor3 = Color3.fromRGB(0,0,0),
                 BackgroundTransparency = 0.6,
                 CornerRadius = 8,
-                Padding = 8,
+                PaddingConfig = {Bottom = 5,Top = 5,Left = 5,Right = 5},
                 LayoutOrder = #(GivenParent:GetChildren()),
-                ListLayoutConfig = {
-                    Padding = UDim.new(0,5),
-                    SortOrder = Enum.SortOrder.LayoutOrder
-                },
+                ListLayoutConfig = {Padding = UDim.new(0,5),SortOrder = Enum.SortOrder.LayoutOrder},
                 Visible = true
             })
-            ContentBoxFrame.UIPadding.PaddingTop = UDim.new(0,5)
-            ContentBoxFrame.UIPadding.PaddingLeft = UDim.new(0,5)
-            ContentBoxFrame.UIPadding.PaddingRight = UDim.new(0,5)
-            ContentBoxFrame.UIPadding.PaddingBottom = UDim.new(0,5)
             local ContentBoxTitleFrame = New({
-                ClassName = "Frame",
                 Parent = ContentBoxFrame,
                 Name = "ContentBoxTitleFrame",
                 Size = UDim2.new(1,0,0,30),
@@ -790,7 +708,6 @@ function JustALibrary:CreateWindow(GivenName)
                 ClassName = "TextLabel",
                 Parent = ContentBoxTitleFrame,
                 Name = "ContentBoxTitle",
-                BackgroundTransparency = 1,
                 Size = UDim2.new(1,0,0,30),
                 Position = GivenIcon and UDim2.fromOffset(28,0) or UDim2.fromOffset(3,0),
                 TextWrapped = true,
@@ -805,7 +722,6 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "ImageLabel",
                     Parent = ContentBoxTitleFrame,
                     Name = "ContentBoxIcon",
-                    BackgroundTransparency = 1,
                     Size = UDim2.fromOffset(20,20),
                     Position = UDim2.fromOffset(5,5),
                     Image = Icons.assets[GivenIcon],
@@ -816,7 +732,6 @@ function JustALibrary:CreateWindow(GivenName)
                 ClassName = "ImageButton",
                 Parent = ContentBoxTitleFrame,
                 Name = "ContentBoxPopOut",
-                BackgroundTransparency = 1,
                 AnchorPoint = Vector2.new(1,0),
                 Size = UDim2.fromOffset(20,20),
                 Position = UDim2.new(1,-28,0,5),
@@ -827,24 +742,28 @@ function JustALibrary:CreateWindow(GivenName)
                 ClassName = "ImageButton",
                 Parent = ContentBoxTitleFrame,
                 Name = "ContentBoxMinimize",
-                BackgroundTransparency = 1,
                 AnchorPoint = Vector2.new(1,0),
                 Size = UDim2.fromOffset(20,20),
                 Position = UDim2.new(1,-5,0,5),
                 Image = Icons.assets["lucide-chevron-down"],
                 Visible = true
-            }) local IsMinimized = false
-            ContentBoxMinimize.MouseButton1Click:Connect(function()
+            })
+            local IsMinimized = false
+            table.insert(Connections,ContentBoxMinimize.MouseButton1Click:Connect(function()
                 IsMinimized = not IsMinimized
                 for _,Element in ContentBoxFrame:GetChildren() do
                     if (Element:IsA("Frame") or Element:IsA("ImageLabel") or Element:IsA("TextButton") or Element:IsA("TextLabel") ) and Element.Name ~= "ContentBoxTitleFrame" and not ContentBox.HiddenElements[Element] then
                         Element.Visible = not IsMinimized
-                        if not IsMinimized then TweenService:Create(ContentBoxMinimize,TweenInfo.new(0.2),{Rotation = 0}):Play()
-                        else TweenService:Create(ContentBoxMinimize,TweenInfo.new(0.2),{Rotation = 180}):Play() end
+                        if not IsMinimized then
+                            TweenService:Create(ContentBoxMinimize,TweenInfo.new(0.2),{Rotation = 0}):Play()
+                        else
+                            TweenService:Create(ContentBoxMinimize,TweenInfo.new(0.2),{Rotation = 180}):Play()
+                        end
                     end
                 end
-            end)
-            ContentBoxPopOut.MouseButton1Click:Connect(function()
+            end))
+
+            table.insert(Connections,ContentBoxPopOut.MouseButton1Click:Connect(function()
                 if ContentBoxFrame.Parent ~= GivenParent then
                     RemoveConnections(ContentBoxFrame)
                     ContentBoxFrame.Parent = GivenParent
@@ -856,7 +775,7 @@ function JustALibrary:CreateWindow(GivenName)
                     ContentBoxFrame.Size = UDim2.fromOffset(275,30)
                     ContentBoxPopOut.Rotation = 180
                 end
-            end)
+            end))
 
             function ContentBox:AddLabel(Text)
                 local LabelHolder = {Type="Label"}
@@ -874,13 +793,9 @@ function JustALibrary:CreateWindow(GivenName)
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = Text or "Label",
                     CornerRadius = 8,
-                    Padding = 5,
+                    PaddingConfig = {Bottom = 5,Top = 5,Left = 5,Right = 5},
                     Visible = true
                 })
-                LabelText.UIPadding.PaddingTop = UDim.new(0,5)
-                LabelText.UIPadding.PaddingLeft = UDim.new(0,5)
-                LabelText.UIPadding.PaddingRight = UDim.new(0,5)
-                LabelText.UIPadding.PaddingBottom = UDim.new(0,5)
 
                 function LabelHolder:SetText(Text)
                     LabelText.Text = Text or "Label"
@@ -898,7 +813,6 @@ function JustALibrary:CreateWindow(GivenName)
             function ContentBox:AddDivider()
                 local DividerHolder = {Type="Divider"}
                 local Divider = New({
-                    ClassName = "Frame",
                     Parent = ContentBoxFrame,
                     Name = "Divider",
                     BackgroundTransparency = 0.6,
@@ -946,12 +860,11 @@ function JustALibrary:CreateWindow(GivenName)
             end
 
             function ContentBox:AddButton(GivenTable)
-                local ButtonHolder = {Type="Button"}
+                local ButtonHolder,Connections,KeybindIndex = {Type="Button"},{}
+                JustALibrary.Connections[ButtonHolder] = Connections
                 local ButtonFakeFrame = New({
-                    ClassName = "Frame",
                     Parent = ContentBoxFrame,
                     Name = "ButtonFrame",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,25),
                     LayoutOrder = #(ContentBoxFrame:GetChildren()),
                     Visible = true
@@ -967,13 +880,14 @@ function JustALibrary:CreateWindow(GivenName)
                     Text = GivenTable.Text or "Label",
                     CornerRadius = 8,
                     Visible = true
-                }) Button.MouseButton1Click:Connect(GivenTable.Callback)
+                }) table.insert(Connections,Button.MouseButton1Click:Connect(GivenTable.Callback or function() end))
 
                 function ButtonHolder:AddKeyPicker(Index,Default)
+                    KeybindIndex = Index
                     if JustALibrary.IsMobile then
+                        Button.Size = UDim2.new(1,-30,1,0)
                         local MobileButtonHolder = {}
                         local MobileButtonToggleFrame = New({
-                            ClassName = "Frame",
                             Parent = ButtonFakeFrame,
                             BackgroundTransparency = 0.6,
                             AnchorPoint = Vector2.new(1,0),
@@ -981,12 +895,9 @@ function JustALibrary:CreateWindow(GivenName)
                             Size = UDim2.fromOffset(25,25),
                             Position = UDim2.fromScale(1,0),
                             CornerRadius = 8,
-                            Padding = 3,
+                            PaddingConfig = {Bottom = 3,Left = 3,Right = 3,Top = 3},
                             Visible = true
                         })
-                        MobileButtonToggleFrame.UIPadding.PaddingTop = UDim.new(0,3)
-                        MobileButtonToggleFrame.UIPadding.PaddingLeft = UDim.new(0,3)
-                        MobileButtonToggleFrame.UIPadding.PaddingRight = UDim.new(0,3)
                         local MobileButtonToggleButton = New({
                             ClassName = "ImageButton",
                             Parent = MobileButtonToggleFrame,
@@ -994,24 +905,24 @@ function JustALibrary:CreateWindow(GivenName)
                             Size = UDim2.fromOffset(20,20),
                             Image = Icons.assets["lucide-external-link"],
                             Visible = true
-                        }) local IsVisible = false
-                        local MobileButton = JustALibrary:CreateDraggableButton(Button.Text,GivenTable.Callback,UDim2.fromOffset(30,30)) MobileButton:SetVisible(IsVisible)
-                        MobileButtonToggleButton.MouseButton1Click:Connect(function()
+                        })
+                        local MobileButton,IsVisible = JustALibrary:CreateDraggableButton(Button.Text,(GivenTable.Callback or function() end),UDim2.fromOffset(30,30)),false
+                        MobileButton:SetVisible(IsVisible)
+                        table.insert(Connections,MobileButtonToggleButton.MouseButton1Click:Connect(function()
                             IsVisible = not IsVisible
                             MobileButton:SetVisible(IsVisible)
-                        end) Button.Size = UDim2.new(1,-30,1,0)
-                        Button:GetPropertyChangedSignal("Text"):Connect(function() MobileButton:SetText(Button.Text) end)
-                        Button:GetPropertyChangedSignal("Interactable"):Connect(function() 
-                            MobileButtonToggleButton.Interactable = Button.Interactable
-                            TweenService:Create(MobileButtonToggleButton,TweenInfo.new(0.25),{ImageColor3 = Button.Interactable and Color3.fromRGB(255,255,255) or Color3.fromRGB(125,125,125)}):Play()
-                            MobileButton:SetVisible(Button.Interactable)
-                            IsVisible = Button.Interactable
-                        end)
+                        end)) 
+                        table.insert(Connections,Button:GetPropertyChangedSignal("Text"):Connect(function() MobileButton:SetText(Button.Text) end))
+                        table.insert(Connections,Button:GetPropertyChangedSignal("Interactable"):Connect(function()
+                            IsVisible = Button.Interactable 
+                            MobileButtonToggleButton.Interactable = IsVisible
+                            MobileButton:SetVisible(IsVisible)
+                            TweenService:Create(MobileButtonToggleButton,TweenInfo.new(0.25),{ImageColor3 = IsVisible and Color3.fromRGB(255,255,255) or Color3.fromRGB(125,125,125)}):Play()         
+                        end))
                         return MobileButtonHolder
                     end
-                    local KeybindHolder = {Value = "None",Type="KeyPicker"}
+                    local KeybindHolder = {Value = (not Default or table.find(BlacklistedKeys,Default)) and "None" or Default,Type="KeyPicker"}
                     local KeybindFrame = New({
-                        ClassName = "Frame",
                         Parent = ButtonFakeFrame,
                         Name = "KeybindFrame",
                         BackgroundTransparency = 0.6,
@@ -1027,54 +938,65 @@ function JustALibrary:CreateWindow(GivenName)
                         ClassName = "TextButton",
                         Parent = KeybindFrame,
                         Name = "KeybindButton",
-                        BackgroundTransparency = 1,
                         AutomaticSize = Enum.AutomaticSize.X,
                         Size = UDim2.fromScale(1,1),
                         TextColor3 = Color3.fromRGB(255,255,255),
                         TextSize = 12,
-                        Text = (not Default or table.find(BlacklistedKeys,Default)) and "None" or Default,
-                        Padding = 5,
+                        Text = KeybindHolder.Value,
+                        PaddingConfig = {Left = 5,Right = 5},
                         Visible = true
                     })
-                    KeybindButton.UIPadding.PaddingLeft = UDim.new(0,5)
-                    KeybindButton.UIPadding.PaddingRight = UDim.new(0,5)
-                    KeybindButton.UIPadding.PaddingBottom = UDim.new(0,0)
+                    task.defer(function() Button.Size = UDim2.new(1,-KeybindFrame.AbsoluteSize.X-5,1,0) end)
+                    local Trigger,IsWaitingForKey,WaitForKeyConn = KeybindHolder.Value,false
 
-                    local Trigger,WaitForKey = Default or "None"
-                    KeybindHolder.Value = Trigger
-                    UserInputService.InputBegan:Connect(function(Key,GameProcessed)
-                        if not GameProcessed and Button.Interactable and not WaitForKey and Key.KeyCode.Name == Trigger and Trigger ~= "None" then GivenTable.Callback() end
-                    end)
+                    table.insert(Connections,UserInputService.InputBegan:Connect(function(Key,GameProcessed)
+                        if not GameProcessed and Button.Interactable and not IsWaitingForKey and Key.UserInputType == Enum.UserInputType.Keyboard and Key.KeyCode.Name == Trigger and Trigger ~= "None" then
+                            (GivenTable.Callback or function() end)()
+                        end
+                    end))
 
-                    KeybindButton.MouseButton1Click:Connect(function()
-                        KeybindButton.Text = "..." Button.Size = UDim2.new(1,-KeybindFrame.AbsoluteSize.X-5,1,0)
-                        WaitForKey = UserInputService.InputBegan:Connect(function(Key,GameProcessed)
-                            if not GameProcessed and Key.UserInputType == Enum.UserInputType.Keyboard and not table.find(BlacklistedKeys,Key.KeyCode.Name) then
-                                Trigger = Key.KeyCode.Name=="Backspace" and "None" or Key.KeyCode.Name
-                                KeybindHolder.Value = Trigger KeybindButton.Text = Trigger Button.Size = UDim2.new(1,-KeybindFrame.AbsoluteSize.X-5,1,0)
-                                WaitForKey:Disconnect() task.wait() WaitForKey = nil
+                    table.insert(Connections,KeybindButton.MouseButton1Click:Connect(function()
+                        IsWaitingForKey = true
+                        KeybindButton.Interactable = false
+                        KeybindButton.Text = "..."
+                        task.defer(function() Button.Size = UDim2.new(1,-KeybindFrame.AbsoluteSize.X-5,1,0) end)
+                        WaitForKeyConn = UserInputService.InputBegan:Connect(function(Key,GameProcessed)
+                            if not GameProcessed and Key.UserInputType == Enum.UserInputType.Keyboard then
+                                Trigger = table.find(BlacklistedKeys,Key.KeyCode.Name) and "None" or Key.KeyCode.Name
+                                KeybindHolder.Value = Trigger
+                                KeybindButton.Text = Trigger
+                                WaitForKeyConn:Disconnect()
+                                task.defer(function()
+                                    WaitForKeyConn = nil
+                                    IsWaitingForKey = false
+                                    Button.Size = UDim2.new(1,-KeybindFrame.AbsoluteSize.X-5,1,0)
+                                    KeybindButton.Interactable = true
+                                end)
                             end
                         end)
-                    end) Button.Size = UDim2.new(1,-KeybindFrame.AbsoluteSize.X-5,1,0)
+                    end))
 
-                    Button:GetPropertyChangedSignal("Interactable"):Connect(function()
+                    table.insert(Connections,Button:GetPropertyChangedSignal("Interactable"):Connect(function()
+                        KeybindButton.Interactable = Button.Interactable
                         if Button.Interactable then
-                            KeybindButton.Interactable = true
                             TweenService:Create(KeybindButton,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
                         else
-                            KeybindButton.Interactable = false
                             TweenService:Create(KeybindButton,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(125,125,125)}):Play()
                         end
-                    end)
+                    end))
 
                     function KeybindHolder:SetValue(Key)
-                        if WaitForKey then WaitForKey:Disconnect() end WaitForKey = true
+                        IsWaitingForKey = true
+                        if WaitForKeyConn then WaitForKeyConn:Disconnect() KeybindButton.Interactable = true end
                         if not table.find(BlacklistedKeys,Key) then
-                            Trigger = Key=="Backspace" and "None" or Key
-                            KeybindHolder.Value = Trigger KeybindButton.Text = Trigger Button.Size = UDim2.new(1,-KeybindFrame.AbsoluteSize.X-5,1,0)
-                        end task.wait() WaitForKey = nil
+                            Trigger = Key == "Backspace" and "None" or Key
+                            KeybindHolder.Value = Trigger 
+                            KeybindButton.Text = Trigger 
+                            task.defer(function() Button.Size = UDim2.new(1,-KeybindFrame.AbsoluteSize.X-5,1,0) end)
+                        end 
+                        task.defer(function() WaitForKeyConn = nil IsWaitingForKey = false end)
                     end
-                    JustALibrary.Elements[Index or "Keybind"] = KeybindHolder
+                    if Index then JustALibrary.Elements[Index] = KeybindHolder end
                     return KeybindHolder
                 end
 
@@ -1095,27 +1017,29 @@ function JustALibrary:CreateWindow(GivenName)
                     ButtonFakeFrame.Visible = Boolean and not IsMinimized
                 end
                 function ButtonHolder:Destroy()
+                    RemoveConnections(ButtonHolder)
                     ButtonFakeFrame:Destroy()
+                    if KeybindIndex then JustALibrary.Elements[KeybindIndex] = nil end
                 end
                 return ButtonHolder
             end
 
             function ContentBox:AddToggle(GivenTable)
-                local ToggleHolder = {Value = false,Type="Toggle"}
+                local ToggleHolder,Connections,KeybindIndex = {Value = GivenTable.Default or false,Type="Toggle"},{}
+                JustALibrary.Connections[ToggleHolder] = Connections
                 local ToggleFrame = New({
-                    ClassName = "Frame",
+                    ClassName = "TextButton",
                     Parent = ContentBoxFrame,
                     Name = "ToggleFrame",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,25),
                     LayoutOrder = #(ContentBoxFrame:GetChildren()),
+                    Text = "",
                     Visible = true
                 })
                 local ToggleText = New({
                     ClassName = "TextLabel",
                     Parent = ToggleFrame,
                     Name = "ToggleText",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,22),
                     Position = UDim2.fromOffset(3,0),
                     TextColor3 = Color3.fromRGB(255,255,255),
@@ -1125,11 +1049,10 @@ function JustALibrary:CreateWindow(GivenName)
                     Visible = true
                 })
                 local ToggleButtonFrame = New({
-                    ClassName = "Frame",
                     Parent = ToggleFrame,
                     Name = "ToggleButtonFrame",
                     BackgroundTransparency = 0.6,
-                    BackgroundColor3 = Color3.fromRGB(0,0,0),
+                    BackgroundColor3 = ToggleHolder.Value and Color3.fromRGB(125,125,125) or Color3.fromRGB(0,0,0),
                     AnchorPoint = Vector2.new(1,0),
                     Size = UDim2.fromOffset(50,25),
                     Position = UDim2.new(1,-5,0,0),
@@ -1137,51 +1060,33 @@ function JustALibrary:CreateWindow(GivenName)
                     Visible = true
                 })
                 local SecondToggleButtonFrame = New({
-                    ClassName = "Frame",
                     Parent = ToggleButtonFrame,
                     Name = "SecondToggleButtonFrame",
-                    BackgroundTransparency = 0,
+					BackgroundTransparency = 0,
                     BackgroundColor3 = Color3.fromRGB(255,255,255),
                     Size = UDim2.fromScale(0.5,1),
-                    Position = UDim2.fromScale(0,0),
+                    Position = ToggleHolder.Value and UDim2.fromScale(0.5,0) or UDim2.fromScale(0,0),
                     CornerRadius = 20,
                     Visible = true
                 })
 
-                local IsToggled = false
-                if GivenTable.Default then
-                    IsToggled = true
-                    ToggleButtonFrame.BackgroundColor3 = Color3.fromRGB(125,125,125)
-                    SecondToggleButtonFrame.Position = UDim2.fromScale(0.5,0)
-                end ToggleHolder.Value = IsToggled
-
-                local ToggleButton = New({
-                    ClassName = "TextButton",
-                    Parent = ToggleButtonFrame,
-                    Name = "ToggleButton",
-                    BackgroundTransparency = 1,
-                    Text = "",
-                    Size = UDim2.fromScale(1,1),
-                    Visible = true
-                })
-                ToggleButton.MouseButton1Click:Connect(function()
-                    IsToggled = not IsToggled
-                    ToggleHolder.Value = IsToggled
-                    if IsToggled then
+                table.insert(Connections,ToggleFrame.MouseButton1Click:Connect(function()
+                    ToggleHolder.Value = not ToggleHolder.Value
+                    if ToggleHolder.Value then
                         TweenService:Create(ToggleButtonFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(125,125,125)}):Play()
                         TweenService:Create(SecondToggleButtonFrame,TweenInfo.new(0.25),{Position = UDim2.fromScale(0.5,0)}):Play()
                     else
                         TweenService:Create(ToggleButtonFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(0,0,0)}):Play()
                         TweenService:Create(SecondToggleButtonFrame,TweenInfo.new(0.25),{Position = UDim2.fromScale(0,0)}):Play()
                     end
-                    GivenTable.Callback(IsToggled)
-                end)
+                    (GivenTable.Callback or function() end)(ToggleHolder.Value)
+                end))
 
                 function ToggleHolder:AddKeyPicker(Index,Default)
+                    KeybindIndex = Index
                     if JustALibrary.IsMobile then
                         local MobileButtonHolder = {}
                         local MobileButtonToggleFrame = New({
-                            ClassName = "Frame",
                             Parent = ToggleFrame,
                             BackgroundTransparency = 0.6,
                             AnchorPoint = Vector2.new(1,0),
@@ -1189,12 +1094,9 @@ function JustALibrary:CreateWindow(GivenName)
                             Size = UDim2.fromOffset(25,25),
                             Position = UDim2.new(1,-60,0,0),
                             CornerRadius = 8,
-                            Padding = 3,
+                            PaddingConfig = {Bottom = 3,Left = 3,Right = 3,Top = 3},
                             Visible = true
                         })
-                        MobileButtonToggleFrame.UIPadding.PaddingTop = UDim.new(0,3)
-                        MobileButtonToggleFrame.UIPadding.PaddingLeft = UDim.new(0,3)
-                        MobileButtonToggleFrame.UIPadding.PaddingRight = UDim.new(0,3)
                         local MobileButtonToggleButton = New({
                             ClassName = "ImageButton",
                             Parent = MobileButtonToggleFrame,
@@ -1202,24 +1104,24 @@ function JustALibrary:CreateWindow(GivenName)
                             Size = UDim2.fromOffset(20,20),
                             Image = Icons.assets["lucide-external-link"],
                             Visible = true
-                        }) local IsVisible = false
-                        local MobileButton = JustALibrary:CreateDraggableButton(ToggleText.Text,function() ToggleHolder:SetValue(not IsToggled) end,UDim2.fromOffset(30,30)) MobileButton:SetVisible(IsVisible)
-                        MobileButtonToggleButton.MouseButton1Click:Connect(function()
+                        })
+                        local MobileButton,IsVisible = JustALibrary:CreateDraggableButton(ToggleText.Text,function() ToggleHolder:SetValue(not ToggleHolder.Value) end,UDim2.fromOffset(30,30)),false
+                        MobileButton:SetVisible(IsVisible)
+                        table.insert(Connections,MobileButtonToggleButton.MouseButton1Click:Connect(function()
                             IsVisible = not IsVisible
                             MobileButton:SetVisible(IsVisible)
-                        end)
-                        ToggleText:GetPropertyChangedSignal("Text"):Connect(function() MobileButton:SetText(ToggleText.Text) end)
-                        ToggleButton:GetPropertyChangedSignal("Interactable"):Connect(function() 
-                            MobileButtonToggleButton.Interactable = ToggleButton.Interactable
-                            TweenService:Create(MobileButtonToggleButton,TweenInfo.new(0.25),{ImageColor3 = ToggleButton.Interactable and Color3.fromRGB(255,255,255) or Color3.fromRGB(125,125,125)}):Play()
-                            MobileButton:SetVisible(ToggleButton.Interactable)
-                            IsVisible = ToggleButton.Interactable
-                        end)
+                        end))
+                        table.insert(Connections,ToggleText:GetPropertyChangedSignal("Text"):Connect(function() MobileButton:SetText(ToggleText.Text) end))
+                        table.insert(Connections,ToggleFrame:GetPropertyChangedSignal("Interactable"):Connect(function()
+                            IsVisible = ToggleFrame.Interactable 
+                            MobileButtonToggleButton.Interactable = IsVisible
+                            MobileButton:SetVisible(IsVisible)
+                            TweenService:Create(MobileButtonToggleButton,TweenInfo.new(0.25),{ImageColor3 = IsVisible and Color3.fromRGB(255,255,255) or Color3.fromRGB(125,125,125)}):Play()
+                        end))
                         return MobileButtonHolder
                     end
-                    local KeybindHolder = {Value = "None",Type="KeyPicker"}
+                    local KeybindHolder = {Value = (not Default or table.find(BlacklistedKeys,Default)) and "None" or Default,Type="KeyPicker"}
                     local KeybindFrame = New({
-                        ClassName = "Frame",
                         Parent = ToggleFrame,
                         Name = "KeybindFrame",
                         BackgroundTransparency = 0.6,
@@ -1235,54 +1137,62 @@ function JustALibrary:CreateWindow(GivenName)
                         ClassName = "TextButton",
                         Parent = KeybindFrame,
                         Name = "KeybindButton",
-                        BackgroundTransparency = 1,
                         AutomaticSize = Enum.AutomaticSize.X,
                         Size = UDim2.fromScale(1,1),
                         TextColor3 = Color3.fromRGB(255,255,255),
                         TextSize = 12,
-                        Text = (not Default or table.find(BlacklistedKeys,Default)) and "None" or Default,
-                        Padding = 5,
+                        Text = KeybindHolder.Value,
+                        PaddingConfig = {Left = 5,Right = 5},
                         Visible = true
                     })
-                    KeybindButton.UIPadding.PaddingLeft = UDim.new(0,5)
-                    KeybindButton.UIPadding.PaddingRight = UDim.new(0,5)
-                    KeybindButton.UIPadding.PaddingBottom = UDim.new(0,0)
+                    
+                    local Trigger,IsWaitingForKey,WaitForKeyConn = KeybindHolder.Value,false
 
-                    local Trigger,WaitForKey = Default or "None"
-                    KeybindHolder.Value = Trigger
-                    UserInputService.InputBegan:Connect(function(Key,GameProcessed)
-                        if not GameProcessed and ToggleButton.Interactable and not WaitForKey and Key.KeyCode.Name == Trigger and Trigger ~= "None" then ToggleHolder:SetValue(not IsToggled) end
-                    end)
+                    table.insert(Connections,UserInputService.InputBegan:Connect(function(Key,GameProcessed)
+                        if not GameProcessed and ToggleFrame.Interactable and not IsWaitingForKey and Key.UserInputType == Enum.UserInputType.Keyboard and Key.KeyCode.Name == Trigger and Trigger ~= "None" then
+                            ToggleHolder:SetValue(not ToggleHolder.Value)
+                        end
+                    end))
 
-                    KeybindButton.MouseButton1Click:Connect(function()
+                    table.insert(Connections,KeybindButton.MouseButton1Click:Connect(function()
+                        IsWaitingForKey = true
+                        KeybindButton.Interactable = false
                         KeybindButton.Text = "..."
-                        WaitForKey = UserInputService.InputBegan:Connect(function(Key,GameProcessed)
-                            if not GameProcessed and Key.UserInputType == Enum.UserInputType.Keyboard and not table.find(BlacklistedKeys,Key.KeyCode.Name) then
-                                Trigger = Key.KeyCode.Name=="Backspace" and "None" or Key.KeyCode.Name
-                                KeybindHolder.Value = Trigger KeybindButton.Text = Trigger
-                                WaitForKey:Disconnect() task.wait() WaitForKey = nil
+                        WaitForKeyConn = UserInputService.InputBegan:Connect(function(Key,GameProcessed)
+                            if not GameProcessed and Key.UserInputType == Enum.UserInputType.Keyboard then
+                                Trigger = table.find(BlacklistedKeys,Key.KeyCode.Name) and "None" or Key.KeyCode.Name
+                                KeybindHolder.Value = Trigger
+                                KeybindButton.Text = Trigger
+                                WaitForKeyConn:Disconnect()
+                                task.defer(function()
+                                    WaitForKeyConn = nil
+                                    IsWaitingForKey = false
+                                    KeybindButton.Interactable = true
+                                end)
                             end
                         end)
-                    end)
+                    end))
 
-                    ToggleButton:GetPropertyChangedSignal("Interactable"):Connect(function()
-                        if ToggleButton.Interactable then
-                            KeybindButton.Interactable = true
+                    table.insert(Connections,ToggleFrame:GetPropertyChangedSignal("Interactable"):Connect(function()
+                        KeybindButton.Interactable = ToggleFrame.Interactable
+                        if KeybindButton.Interactable then
                             TweenService:Create(KeybindButton,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
                         else
-                            KeybindButton.Interactable = false
                             TweenService:Create(KeybindButton,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(125,125,125)}):Play()
                         end
-                    end)
+                    end))
 
                     function KeybindHolder:SetValue(Key)
-                        if WaitForKey then WaitForKey:Disconnect() end WaitForKey = true
+                        IsWaitingForKey = true
+                        if WaitForKeyConn then WaitForKeyConn:Disconnect() KeybindButton.Interactable = true end
                         if not table.find(BlacklistedKeys,Key) then
-                            Trigger = Key=="Backspace" and "None" or Key
-                            KeybindHolder.Value = Trigger KeybindButton.Text = Trigger
-                        end task.wait() WaitForKey = nil
+                            Trigger = Key == "Backspace" and "None" or Key
+                            KeybindHolder.Value = Trigger 
+                            KeybindButton.Text = Trigger
+                        end 
+                        task.defer(function() WaitForKeyConn = nil IsWaitingForKey = false end)
                     end
-                    JustALibrary.Elements[Index or "Keybind"] = KeybindHolder
+                    if KeybindIndex then JustALibrary.Elements[KeybindIndex] = KeybindHolder end
                     return KeybindHolder
                 end
 
@@ -1290,25 +1200,24 @@ function JustALibrary:CreateWindow(GivenName)
                     ToggleText.Text = Text or "Toggle"
                 end
                 function ToggleHolder:SetValue(Boolean)
-                     if IsToggled == Boolean then return end 
-                    IsToggled = Boolean
-                    ToggleHolder.Value = IsToggled
-                    if IsToggled then
+                    if ToggleHolder.Value == Boolean then return end 
+                    ToggleHolder.Value = Boolean
+                    if ToggleHolder.Value then
                         TweenService:Create(ToggleButtonFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(125,125,125)}):Play()
                         TweenService:Create(SecondToggleButtonFrame,TweenInfo.new(0.25),{Position = UDim2.fromScale(0.5,0)}):Play()
                     else
                         TweenService:Create(ToggleButtonFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(0,0,0)}):Play()
                         TweenService:Create(SecondToggleButtonFrame,TweenInfo.new(0.25),{Position = UDim2.fromScale(0,0)}):Play()
                     end
-                    GivenTable.Callback(IsToggled)
+                    (GivenTable.Callback or function() end)(ToggleHolder.Value)
                 end
                 function ToggleHolder:SetDisabled(Boolean)
                     if Boolean then
-                        ToggleButton.Interactable = false
+                        ToggleFrame.Interactable = false
                         TweenService:Create(ToggleText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(125,125,125)}):Play()
                         TweenService:Create(SecondToggleButtonFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(125,125,125)}):Play()
                     else
-                        ToggleButton.Interactable = true
+                        ToggleFrame.Interactable = true
                         TweenService:Create(ToggleText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
                         TweenService:Create(SecondToggleButtonFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(255,255,255)}):Play()
                     end
@@ -1318,19 +1227,21 @@ function JustALibrary:CreateWindow(GivenName)
                     ToggleFrame.Visible = Boolean and not IsMinimized
                 end
                 function ToggleHolder:Destroy()
+                    RemoveConnections(ToggleHolder)
                     ToggleFrame:Destroy()
+                    if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = nil end
+                    if KeybindIndex then JustALibrary.Elements[KeybindIndex] = nil end
                 end
-                JustALibrary.Elements[GivenTable.Index or "Toggle"] = ToggleHolder
+                if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = ToggleHolder end
                 return ToggleHolder
             end
 
             function ContentBox:AddDropdown(GivenTable)
-                local DropdownHolder = {Type="Dropdown"}
+                local DropdownHolder,Connections,ValueConnections = {Type="Dropdown"},{},{}
+                JustALibrary.Connections[DropdownHolder] = Connections
                 local DropdownFrame = New({
-                    ClassName = "Frame",
                     Parent = ContentBoxFrame,
                     Name = "DropdownFrame",
-                    BackgroundTransparency = 1,
                     AutomaticSize = Enum.AutomaticSize.Y,
                     Size = UDim2.new(1,0,0,50),
                     LayoutOrder = #(ContentBoxFrame:GetChildren()),
@@ -1340,7 +1251,6 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "TextLabel",
                     Parent = DropdownFrame,
                     Name = "DropdownName",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,25),
                     Position = UDim2.fromOffset(3,0),
                     TextColor3 = Color3.fromRGB(255,255,255),
@@ -1363,12 +1273,22 @@ function JustALibrary:CreateWindow(GivenName)
                     CornerRadius = 8,
                     Visible = true
                 })
-                local DropdownValueText = GivenTable.Default and (typeof(GivenTable.Default) == "table" and GivenTable.MultiSelection and table.concat(GivenTable.Default,", ") or typeof(GivenTable.Default) == "string" and GivenTable.Default) or "---"
+                local DropdownValueText = "---"
+                if GivenTable.Default then
+                    if typeof(GivenTable.Default) == "table" and GivenTable.MultiSelection then
+                        local Names = {}
+                        for _,Value in GivenTable.Default do table.insert(Names,typeof(Value) == "Instance" and Value.Name or tostring(Value)) end
+                        if #Names > 0 then DropdownValueText = table.concat(Names,", ") end
+                    elseif typeof(GivenTable.Default) == "Instance" then
+                        DropdownValueText = GivenTable.Default.Name
+                    elseif typeof(GivenTable.Default) == "string" then
+                        DropdownValueText = GivenTable.Default
+                    end
+                end
                 local DropdownValue = New({
                     ClassName = "TextLabel",
                     Parent = DropdownButton,
                     Name = "DropdownValue",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,-33,0,25),
                     Position = UDim2.fromOffset(8,0),
                     TextColor3 = Color3.fromRGB(255,255,255),
@@ -1382,7 +1302,6 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "ImageLabel",
                     Parent = DropdownButton,
                     Name = "DropdownIcon",
-                    BackgroundTransparency = 1,
                     AnchorPoint = Vector2.new(1,0),
                     Size = UDim2.new(0,25,0,25),
                     Position = UDim2.new(1,-3,0,0),
@@ -1390,7 +1309,6 @@ function JustALibrary:CreateWindow(GivenName)
                     Visible = true
                 })
                 local DropdownValuesFrame = New({
-                    ClassName = "Frame",
                     Parent = DropdownFrame,
                     Name = "DropdownValuesFrame",
                     BackgroundTransparency = 0.6,
@@ -1398,37 +1316,28 @@ function JustALibrary:CreateWindow(GivenName)
                     Size = UDim2.fromScale(1,0),
                     Position = UDim2.fromOffset(0,55),
                     CornerRadius = 8,
-                    ListLayoutConfig = {
-                        Padding = UDim.new(0,5),
-                        SortOrder = Enum.SortOrder.LayoutOrder,
-                        HorizontalAlignment = Enum.HorizontalAlignment.Center
-                    },
+                    PaddingConfig = {Bottom = 5,Top = 5,Left = 6,Right = 5},
+                    ListLayoutConfig = {Padding = UDim.new(0,5),SortOrder = Enum.SortOrder.LayoutOrder,HorizontalAlignment = Enum.HorizontalAlignment.Center},
                     Visible = false
                 })
-                local DropdownValuesPadding = Instance.new("UIPadding",DropdownValuesFrame)
-                DropdownValuesPadding.PaddingTop = UDim.new(0,5)
-                DropdownValuesPadding.PaddingBottom = UDim.new(0,5)
-                DropdownValuesPadding.PaddingLeft = UDim.new(0,6)
-                DropdownValuesPadding.PaddingRight = UDim.new(0,5)
 
                 local SelectedValue = "" if GivenTable.MultiSelection then SelectedValue = {} end
                 DropdownHolder.Value = SelectedValue
                 local function CreateValue(GivenName,Selected)
                     local ValueFrame = New({
-                        ClassName = "Frame",
+                        ClassName = "TextButton",
                         Parent = DropdownValuesFrame,
                         Name = GivenName,
-                        BackgroundTransparency = 1,
                         AutomaticSize = Enum.AutomaticSize.Y,
                         Size = UDim2.new(1,0,0,25),
                         LayoutOrder = #(DropdownValuesFrame:GetChildren()),
+                        Text = "",
                         Visible = true
                     })
                     local ValueText = New({
                         ClassName = "TextLabel",
                         Parent = ValueFrame,
                         Name = "ValueText",
-                        BackgroundTransparency = 1,
                         AutomaticSize = Enum.AutomaticSize.Y,
                         Size = UDim2.new(0.85,0,0,25),
                         TextColor3 = Selected and Color3.fromRGB(255,255,255) or Color3.fromRGB(75,75,75),
@@ -1440,7 +1349,6 @@ function JustALibrary:CreateWindow(GivenName)
                         Visible = true
                     })
                     local ValueButton = New({
-                        ClassName = "TextButton",
                         Parent = ValueFrame,
                         Name = "ValueButton",
                         BackgroundTransparency = 0.6,
@@ -1448,7 +1356,6 @@ function JustALibrary:CreateWindow(GivenName)
                         AnchorPoint = Vector2.new(1,0.5),
                         Size = UDim2.fromOffset(25,25),
                         Position = UDim2.fromScale(0.99,0.5),
-                        Text = "",
                         CornerRadius = 8,
                         Visible = true
                     })
@@ -1456,7 +1363,6 @@ function JustALibrary:CreateWindow(GivenName)
                         ClassName = "ImageLabel",
                         Parent = ValueButton,
                         Name = "ValueIcon",
-                        BackgroundTransparency = 1,
                         ImageTransparency = Selected and 0 or 1,
                         AnchorPoint = Vector2.new(0.5,0.5),
                         Size = UDim2.new(0,20,0,20),
@@ -1468,11 +1374,22 @@ function JustALibrary:CreateWindow(GivenName)
                     return ValueFrame
                 end
                 for _,Value in GivenTable.Values or {} do
-                    local ValueName = (typeof(Value) == "string" and Value) or (typeof(Value) == "Instance" and Value.Name) or "Value"
-                    local ValueFrame = CreateValue(ValueName,GivenTable.Default == Value or typeof(GivenTable.Default) == "table" and GivenTable.MultiSelection and table.find(GivenTable.Default,Value))
-                    ValueFrame.ValueButton.MouseButton1Click:Connect(function()
+                    local ValueName,IsSelected = (typeof(Value) == "string" and Value) or (typeof(Value) == "Instance" and Value.Name) or "Value",false
+                    if GivenTable.Default then
+                        if GivenTable.MultiSelection and typeof(GivenTable.Default) == "table" then
+                            for _,Value in GivenTable.Default do
+                                local Name = (typeof(Value) == "Instance" and Value.Name) or tostring(Value)
+                                if Name == ValueName then IsSelected = true break end
+                            end
+                        else
+                            local Name = (typeof(GivenTable.Default) == "Instance" and GivenTable.Default.Name) or tostring(GivenTable.Default)
+                            IsSelected = Name == ValueName
+                        end
+                    end
+                    local ValueFrame = CreateValue(ValueName,IsSelected)
+                    table.insert(ValueConnections,ValueFrame.MouseButton1Click:Connect(function()
                         for _,Button in DropdownValuesFrame:GetChildren() do
-                            if Button:IsA("Frame") then 
+                            if Button:IsA("TextButton") then 
                                 if not GivenTable.MultiSelection then
                                     if Button.Name == ValueFrame.Name then
                                         if SelectedValue ~= Button.Name then
@@ -1480,15 +1397,15 @@ function JustALibrary:CreateWindow(GivenName)
                                             DropdownValue.Text = Button.Name
                                             DropdownHolder.Value = SelectedValue
                                             TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
-                                            TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 0}):Play()
-                                            GivenTable.Callback(SelectedValue)
+                                            TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 0}):Play();
+                                            (GivenTable.Callback or function() end)(SelectedValue)
                                         elseif SelectedValue == Button.Name and GivenTable.CanDeselect then
                                             SelectedValue = nil
                                             DropdownValue.Text = "---"
                                             DropdownHolder.Value = SelectedValue
                                             TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(75,75,75)}):Play()
-                                            TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 1}):Play()
-                                            GivenTable.Callback(SelectedValue)
+                                            TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 1}):Play();
+                                            (GivenTable.Callback or function() end)(SelectedValue)
                                         end
                                     else
                                         TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(75,75,75)}):Play()
@@ -1500,14 +1417,14 @@ function JustALibrary:CreateWindow(GivenName)
                                             table.insert(SelectedValue,Button.Name)
                                             DropdownValue.Text = table.concat(SelectedValue,", ")
                                             TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
-                                            TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 0}):Play()
-                                            GivenTable.Callback(SelectedValue)
+                                            TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 0}):Play();
+                                            (GivenTable.Callback or function() end)(SelectedValue)
                                         elseif (table.find(SelectedValue,Button.Name) and #SelectedValue>1) or (table.find(SelectedValue,Button.Name) and GivenTable.CanDeselect) then
                                             table.remove(SelectedValue,table.find(SelectedValue,Button.Name))
                                             DropdownValue.Text = #SelectedValue>0 and table.concat(SelectedValue,", ") or "---"
                                             TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(75,75,75)}):Play()
-                                            TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 1}):Play()
-                                            GivenTable.Callback(SelectedValue)
+                                            TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 1}):Play();
+                                            (GivenTable.Callback or function() end)(SelectedValue)
                                         end
                                     elseif not table.find(SelectedValue,Button.Name) then
                                         TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(75,75,75)}):Play()
@@ -1516,46 +1433,47 @@ function JustALibrary:CreateWindow(GivenName)
                                 end
                             end
                         end
-                    end)
+                    end))
                 end
 
-                DropdownButton.MouseButton1Click:Connect(function()
+                table.insert(Connections,DropdownButton.MouseButton1Click:Connect(function()
+                    DropdownValuesFrame.Visible = not DropdownValuesFrame.Visible
                     if DropdownValuesFrame.Visible then
-                        DropdownValuesFrame.Visible = false
-                        TweenService:Create(DropdownIcon,TweenInfo.new(0.25),{Rotation = 0}):Play()
-                    else
-                        DropdownValuesFrame.Visible = true
                         TweenService:Create(DropdownIcon,TweenInfo.new(0.25),{Rotation = 180}):Play()
+                    else
+                        TweenService:Create(DropdownIcon,TweenInfo.new(0.25),{Rotation = 0}):Play()
                     end
-                end)
+                end))
 
                 function DropdownHolder:SetText(Text)
                     DropdownName.Text = Text or "Dropdown"
                 end
                 function DropdownHolder:SetValue(Value)
-                    if GivenTable.MultiSelection then if typeof(Value) ~= "table" then return end
-                        Value = table.clone(Value)
+                    if GivenTable.MultiSelection then
+                        if typeof(Value) ~= "table" then return end Value = table.clone(Value)
+                        local OldSelectedValue = table.clone(SelectedValue)
                         table.clear(SelectedValue)
                         for _,Values in Value do
                             local ValueName = (typeof(Values) == "string" and Values) or (typeof(Values) == "Instance" and Values.Name) or nil
                             local IsAllowed = ValueName and not table.find(SelectedValue,ValueName) and DropdownValuesFrame:FindFirstChild(ValueName)
-                            if IsAllowed and IsAllowed:IsA("Frame") then table.insert(SelectedValue,ValueName) end
+                            if IsAllowed and IsAllowed:IsA("TextButton") then table.insert(SelectedValue,ValueName) end
                         end
+                        if #SelectedValue == 0 and not GivenTable.CanDeselect then SelectedValue = OldSelectedValue return end
                         for _, Button in DropdownValuesFrame:GetChildren() do
-                            if Button:IsA("Frame") then local IsSelected = table.find(SelectedValue,Button.Name)
+                            if Button:IsA("TextButton") then local IsSelected = table.find(SelectedValue,Button.Name)
                                 TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = IsSelected and Color3.fromRGB(255,255,255) or Color3.fromRGB(75,75,75)}):Play()
                                 TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = IsSelected and 0 or 1}):Play()
                             end
                         end
-                        DropdownValue.Text = #SelectedValue>0 and table.concat(SelectedValue, ", ") or "---"
-                        DropdownHolder.Value = SelectedValue
-                        GivenTable.Callback(SelectedValue)
+                        DropdownValue.Text = table.concat(SelectedValue, ", ")
+                        DropdownHolder.Value = SelectedValue;
+                        (GivenTable.Callback or function() end)(SelectedValue)
                     else
                         local ValueName = (typeof(Value) == "string" and Value) or (typeof(Value) == "Instance" and Value.Name) or nil
+                        if (ValueName == nil or not DropdownValuesFrame:FindFirstChild(ValueName)) and not GivenTable.CanDeselect then return end 
                         SelectedValue = nil
-                        DropdownValue.Text = "---"
                         for _, Button in DropdownValuesFrame:GetChildren() do
-                            if Button:IsA("Frame") then
+                            if Button:IsA("TextButton") then
                                 if ValueName and Button.Name == ValueName then
                                     SelectedValue = Button.Name
                                     DropdownValue.Text = Button.Name
@@ -1567,29 +1485,32 @@ function JustALibrary:CreateWindow(GivenName)
                                 end
                             end
                         end
-                        DropdownHolder.Value = SelectedValue
-                        GivenTable.Callback(SelectedValue)
+                        DropdownValue.Text = SelectedValue or "---"
+                        DropdownHolder.Value = SelectedValue;
+                        (GivenTable.Callback or function() end)(SelectedValue)
                     end
                 end
                 function DropdownHolder:ReplaceValues(NewValues)
                     if GivenTable.MultiSelection then
-                        table.clear(SelectedValue)
-                        GivenTable.Callback(SelectedValue)
+                        table.clear(SelectedValue);
+                        (GivenTable.Callback or function() end)(SelectedValue)
                     else
                         SelectedValue = nil
-                        DropdownHolder.Value = SelectedValue
-                        GivenTable.Callback(SelectedValue)
+                        DropdownHolder.Value = SelectedValue;
+                        (GivenTable.Callback or function() end)(SelectedValue)
                     end
                     DropdownValue.Text = "---"
+                    for _,Connection in ValueConnections do Connection:Disconnect() end
+                    table.clear(ValueConnections)
                     for _,Button in DropdownValuesFrame:GetChildren() do
-                        if Button:IsA("Frame") then Button:Destroy() end
+                        if Button:IsA("TextButton") then Button:Destroy() end
                     end
                     for _,Value in NewValues or {} do
                         local ValueName = (typeof(Value) == "string" and Value) or (typeof(Value) == "Instance" and Value.Name) or "Value"
                         local ValueFrame = CreateValue(ValueName)
-                        ValueFrame.ValueButton.MouseButton1Click:Connect(function()
+                        table.insert(ValueConnections,ValueFrame.MouseButton1Click:Connect(function()
                             for _,Button in DropdownValuesFrame:GetChildren() do
-                                if Button:IsA("Frame") then 
+                                if Button:IsA("TextButton") then 
                                     if not GivenTable.MultiSelection then
                                         if Button.Name == ValueFrame.Name then
                                             if SelectedValue ~= Button.Name then
@@ -1597,15 +1518,15 @@ function JustALibrary:CreateWindow(GivenName)
                                                 DropdownValue.Text = Button.Name
                                                 DropdownHolder.Value = SelectedValue
                                                 TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
-                                                TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 0}):Play()
-                                                GivenTable.Callback(SelectedValue)
+                                                TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 0}):Play();
+                                                (GivenTable.Callback or function() end)(SelectedValue)
                                             elseif SelectedValue == Button.Name and GivenTable.CanDeselect then
                                                 SelectedValue = nil
                                                 DropdownValue.Text = "---"
                                                 DropdownHolder.Value = SelectedValue
                                                 TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(75,75,75)}):Play()
-                                                TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 1}):Play()
-                                                GivenTable.Callback(SelectedValue)
+                                                TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 1}):Play();
+                                                (GivenTable.Callback or function() end)(SelectedValue)
                                             end
                                         else
                                             TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(75,75,75)}):Play()
@@ -1617,14 +1538,14 @@ function JustALibrary:CreateWindow(GivenName)
                                                 table.insert(SelectedValue,Button.Name)
                                                 DropdownValue.Text = table.concat(SelectedValue,", ")
                                                 TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
-                                                TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 0}):Play()
-                                                GivenTable.Callback(SelectedValue)
+                                                TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 0}):Play();
+                                                (GivenTable.Callback or function() end)(SelectedValue)
                                             elseif (table.find(SelectedValue,Button.Name) and #SelectedValue>1) or (table.find(SelectedValue,Button.Name) and GivenTable.CanDeselect) then
                                                 table.remove(SelectedValue,table.find(SelectedValue,Button.Name))
                                                 DropdownValue.Text = #SelectedValue>0 and table.concat(SelectedValue,", ") or "---"
                                                 TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(75,75,75)}):Play()
-                                                TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 1}):Play()
-                                                GivenTable.Callback(SelectedValue)
+                                                TweenService:Create(Button.ValueButton.ValueIcon,TweenInfo.new(0.25),{ImageTransparency = 1}):Play();
+                                                (GivenTable.Callback or function() end)(SelectedValue)
                                             end
                                         elseif not table.find(SelectedValue,Button.Name) then
                                             TweenService:Create(Button.ValueText,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(75,75,75)}):Play()
@@ -1633,7 +1554,7 @@ function JustALibrary:CreateWindow(GivenName)
                                     end
                                 end
                             end
-                        end)
+                        end))
                     end
                 end
                 function DropdownHolder:GetActiveValues()
@@ -1652,30 +1573,34 @@ function JustALibrary:CreateWindow(GivenName)
                     else
                         DropdownButton.Interactable = true
                         TweenService:Create(DropdownIcon,TweenInfo.new(0.25),{ImageColor3 = Color3.fromRGB(255,255,255)}):Play()
-                        TweenService:Create(DropdownName,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(225,225,225)}):Play()
+                        TweenService:Create(DropdownName,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
                         TweenService:Create(DropdownValue,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
                     end
                     
                 end
                 function DropdownHolder:SetVisible(Boolean)
+                    DropdownValuesFrame.Visible = false
                     TweenService:Create(DropdownIcon,TweenInfo.new(0.25),{Rotation = 0}):Play()
                     if Boolean then ContentBox.HiddenElements[DropdownFrame] = nil else ContentBox.HiddenElements[DropdownFrame] = true end
                     DropdownFrame.Visible = Boolean and not IsMinimized
                 end
                 function DropdownHolder:Destroy()
+                    for _,Connection in ValueConnections do Connection:Disconnect() end
+                    table.clear(ValueConnections)
+                    RemoveConnections(DropdownHolder)
                     DropdownFrame:Destroy()
+                    if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = nil end
                 end
-                JustALibrary.Elements[GivenTable.Index or "Dropdown"] = DropdownHolder
+                if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = DropdownHolder end
                 return DropdownHolder
             end
 
             function ContentBox:AddInput(GivenTable)
-                local InputHolder = {Value = GivenTable.Default or "",Type="Input"}
+                local InputHolder,Connections = {Value = GivenTable.Default or "",Type="Input"},{}
+                JustALibrary.Connections[InputHolder] = Connections
                 local InputFakeFrame = New({
-                    ClassName = "Frame",
                     Parent = ContentBoxFrame,
                     Name = "InputFakeFrame",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,50),
                     LayoutOrder = #(ContentBoxFrame:GetChildren()),
                     Visible = true
@@ -1684,7 +1609,6 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "TextLabel",
                     Parent = InputFakeFrame,
                     Name = "InputName",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,25),
                     Position = UDim2.fromOffset(3,0),
                     TextColor3 = Color3.fromRGB(255,255,255),
@@ -1694,7 +1618,6 @@ function JustALibrary:CreateWindow(GivenName)
                     Visible = true
                 })
                 local InputFrame = New({
-                    ClassName = "Frame",
                     Parent = InputFakeFrame,
                     Name = "InputFrame",
                     BackgroundTransparency = 0.6,
@@ -1708,7 +1631,6 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "TextBox",
                     Parent = InputFrame,
                     Name = "Input",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,25),
                     TextColor3 = Color3.fromRGB(255,255,255),
                     TextWrapped = true,
@@ -1717,33 +1639,29 @@ function JustALibrary:CreateWindow(GivenName)
                     ClearTextOnFocus = GivenTable.ClearTextOnFocus or false,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Text = GivenTable.Default or "",
-                    Padding = 5,
+                    PaddingConfig = {Bottom = 5,Top = 5,Left = 5,Right = 5},
                     Visible = true
                 })
-                Input.UIPadding.PaddingTop = UDim.new(0,5)
-                Input.UIPadding.PaddingLeft = UDim.new(0,5)
-                Input.UIPadding.PaddingRight = UDim.new(0,5)
 
-                local WaitingForFinish = false
-                Input:GetPropertyChangedSignal("Text"):Connect(function()
-                    if not GivenTable.Finished then
-                        InputHolder.Value = Input.Text
-                        GivenTable.Callback(Input.Text)
-                    elseif GivenTable.Finished and not WaitingForFinish then
-                        WaitingForFinish = true
-                        while Input.CursorPosition ~= -1 do task.wait() end
-                        InputHolder.Value = Input.Text
-                        GivenTable.Callback(Input.Text)
-                        WaitingForFinish = false
-                    end
-                end)
+                if not GivenTable.Finished then
+                    table.insert(Connections,Input:GetPropertyChangedSignal("Text"):Connect(function()
+                        InputHolder.Value = Input.Text;
+                        (GivenTable.Callback or function() end)(Input.Text)
+                    end))
+                else
+                    table.insert(Connections,Input.FocusLost:Connect(function()
+                        InputHolder.Value = Input.Text;
+                        (GivenTable.Callback or function() end)(Input.Text)
+                    end))
+                end
 
 				function InputHolder:SetText(Text)
                     InputName.Text = Text or "Input"
                 end
                 function InputHolder:SetValue(NewValue)
-                    Input.Text = NewValue
-                    GivenTable.Callback(Input.Text)
+                    Input.Text = NewValue or ""
+                    InputHolder.Value = Input.Text;
+                    (GivenTable.Callback or function() end)(Input.Text)
                 end
                 function InputHolder:SetDisabled(Boolean)
                     if Boolean then
@@ -1761,19 +1679,20 @@ function JustALibrary:CreateWindow(GivenName)
                     InputFakeFrame.Visible = Boolean and not IsMinimized
                 end
                 function InputHolder:Destroy()
+                    RemoveConnections(InputHolder)
                     InputFakeFrame:Destroy()
+                    if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = nil end
                 end
-                JustALibrary.Elements[GivenTable.Index or "Input"] = InputHolder
+                if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = InputHolder end
                 return InputHolder
             end
 
             function ContentBox:AddKeyPicker(GivenTable)
-                local KeybindHolder = {Value = "None",Type="KeyPicker"}
+                local KeybindHolder,Connections = {Value = (not GivenTable.Default or table.find(BlacklistedKeys,GivenTable.Default)) and "None" or GivenTable.Default,Type="KeyPicker"},{}
+                JustALibrary.Connections[KeybindHolder] = Connections
                 local KeybindFakeFrame = New({
-                    ClassName = "Frame",
                     Parent = ContentBoxFrame,
                     Name = "KeybindFakeFrame",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,25),
                     LayoutOrder = #(ContentBoxFrame:GetChildren()),
                     Visible = true
@@ -1782,7 +1701,6 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "TextLabel",
                     Parent = KeybindFakeFrame,
                     Name = "KeybindName",
-                    BackgroundTransparency = 1,
                     Size = UDim2.fromScale(1,1),
                     Position = UDim2.fromOffset(3,0),
                     TextColor3 = Color3.fromRGB(255,255,255),
@@ -1792,7 +1710,6 @@ function JustALibrary:CreateWindow(GivenName)
                     Visible = true
                 })
                 local KeybindFrame = New({
-                    ClassName = "Frame",
                     Parent = KeybindFakeFrame,
                     Name = "KeybindFrame",
                     BackgroundTransparency = 0.6,
@@ -1808,47 +1725,54 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "TextButton",
                     Parent = KeybindFrame,
                     Name = "KeybindButton",
-                    BackgroundTransparency = 1,
                     AutomaticSize = Enum.AutomaticSize.X,
                     Size = UDim2.fromScale(1,1),
                     TextColor3 = Color3.fromRGB(255,255,255),
                     TextSize = 12,
-                    Text = (not GivenTable.Default or table.find(BlacklistedKeys,GivenTable.Default)) and "None" or GivenTable.Default,
-                    Padding = 5,
+                    Text = KeybindHolder.Value,
+                    PaddingConfig = {Left = 5,Right = 5},
                     Visible = true
                 })
-                KeybindButton.UIPadding.PaddingLeft = UDim.new(0,5)
-                KeybindButton.UIPadding.PaddingRight = UDim.new(0,5)
-                KeybindButton.UIPadding.PaddingBottom = UDim.new(0,0)
 
-                local Trigger,IsDisabled,WaitForKey = GivenTable.Default or "None",false
-                KeybindHolder.Value = Trigger
-                UserInputService.InputBegan:Connect(function(Key,GameProcessed)
-                    if not GameProcessed and not IsDisabled and not WaitForKey and Key.KeyCode.Name == Trigger and Trigger ~= "None" then GivenTable.Callback() end
-                end)
+                local Trigger,IsDisabled,IsWaitingForKey,WaitForKeyConn = KeybindHolder.Value,false,false
 
-                KeybindButton.MouseButton1Click:Connect(function()
+                table.insert(Connections,UserInputService.InputBegan:Connect(function(Key,GameProcessed)
+                    if not GameProcessed and not IsDisabled and not IsWaitingForKey and Key.UserInputType == Enum.UserInputType.Keyboard and Key.KeyCode.Name == Trigger and Trigger ~= "None" then
+                        (GivenTable.Callback or function() end)()
+                    end
+                end))
+
+                table.insert(Connections,KeybindButton.MouseButton1Click:Connect(function()
+                    IsWaitingForKey = true
+                    KeybindButton.Interactable = false
                     KeybindButton.Text = "..."
-                    WaitForKey = UserInputService.InputBegan:Connect(function(Key,GameProcessed)
-                        if not GameProcessed and Key.UserInputType == Enum.UserInputType.Keyboard and not table.find(BlacklistedKeys,Key.KeyCode.Name) then
-                            Trigger = Key.KeyCode.Name
-                            if Trigger == "Backspace" then Trigger = "None" end
-                            KeybindHolder.Value = Trigger KeybindButton.Text = Trigger
-                            task.wait() WaitForKey:Disconnect() WaitForKey = nil
+                    WaitForKeyConn = UserInputService.InputBegan:Connect(function(Key,GameProcessed)
+                        if not GameProcessed and Key.UserInputType == Enum.UserInputType.Keyboard then
+                            Trigger = table.find(BlacklistedKeys,Key.KeyCode.Name) and "None" or Key.KeyCode.Name
+                            KeybindHolder.Value = Trigger
+                            KeybindButton.Text = Trigger
+                            WaitForKeyConn:Disconnect()
+                            task.defer(function()
+                                WaitForKeyConn = nil
+                                IsWaitingForKey = false
+                                KeybindButton.Interactable = true
+                            end)
                         end
                     end)
-                end)
+                end))
 
 				function KeybindHolder:SetText(Text)
                     KeybindName.Text = Text or "Keybind"
                 end
                 function KeybindHolder:SetValue(Key)
-                    if WaitForKey then WaitForKey:Disconnect() end WaitForKey = true
+                    IsWaitingForKey = true
+                    if WaitForKeyConn then WaitForKeyConn:Disconnect() KeybindButton.Interactable = true end
                     if not table.find(BlacklistedKeys,Key) then
-                        Trigger = Key
-                        if Trigger == "Backspace" then Trigger = "None" end
-                        KeybindHolder.Value = Trigger KeybindButton.Text = Trigger
-                    end task.wait() WaitForKey = nil
+                        Trigger = Key == "Backspace" and "None" or Key
+                        KeybindHolder.Value = Trigger 
+                        KeybindButton.Text = Trigger
+                    end 
+                    task.defer(function() WaitForKeyConn = nil IsWaitingForKey = false end)
                 end
                 function KeybindHolder:SetDisabled(Boolean)
                     if Boolean then
@@ -1866,19 +1790,20 @@ function JustALibrary:CreateWindow(GivenName)
                     KeybindFakeFrame.Visible = Boolean and not IsMinimized
                 end
                 function KeybindHolder:Destroy()
+                    RemoveConnections(KeybindHolder)
                     KeybindFakeFrame:Destroy()
+                    if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = nil end
                 end
-                JustALibrary.Elements[GivenTable.Index or "Keybind"] = KeybindHolder
+                if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = KeybindHolder end
                 return KeybindHolder
             end
 
            function ContentBox:AddSlider(GivenTable)
-                local SliderHolder = {Value = GivenTable.Default or GivenTable.Min,Type="Slider"}
+                local SliderHolder,Connections = {Value = GivenTable.Default or GivenTable.Min,Type="Slider"},{}
+                JustALibrary.Connections[SliderHolder] = Connections
                 local SliderFakeFrame = New({
-                    ClassName = "Frame",
                     Parent = ContentBoxFrame,
                     Name = "SliderFakeFrame",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,35),
                     LayoutOrder = #(ContentBoxFrame:GetChildren()),
                     Visible = true
@@ -1887,7 +1812,6 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "TextLabel",
                     Parent = SliderFakeFrame,
                     Name = "SliderName",
-                    BackgroundTransparency = 1,
                     Size = UDim2.new(1,0,0,25),
                     Position = UDim2.fromOffset(3,0),
                     TextColor3 = Color3.fromRGB(255,255,255),
@@ -1901,7 +1825,6 @@ function JustALibrary:CreateWindow(GivenName)
                     ClassName = "TextLabel",
                     Parent = SliderFakeFrame,
                     Name = "SliderValue",
-                    BackgroundTransparency = 1,
                     AnchorPoint = Vector2.new(1,0),
                     Size = UDim2.new(1,0,0,25),
                     Position = UDim2.new(1,-3,0,0),
@@ -1913,7 +1836,6 @@ function JustALibrary:CreateWindow(GivenName)
                     Visible = true
                 })
                 local SliderFrame = New({
-                    ClassName = "Frame",
                     Parent = SliderFakeFrame,
                     Name = "SliderFrame",
                     BackgroundTransparency = 0.6,
@@ -1924,10 +1846,8 @@ function JustALibrary:CreateWindow(GivenName)
                     Visible = true
                 })
                 local SecondSliderFrame = New({
-                    ClassName = "Frame",
                     Parent = SliderFrame,
                     Name = "SecondSliderFrame",
-                    BackgroundTransparency = 0,
                     BackgroundColor3 = Color3.fromRGB(255,255,255),
                     Size = UDim2.fromScale(math.clamp(((GivenTable.Default or GivenTable.Min)-GivenTable.Min)/(GivenTable.Max-GivenTable.Min),0,1) or 0,1),
                     CornerRadius = 4,
@@ -1942,8 +1862,8 @@ function JustALibrary:CreateWindow(GivenName)
                     local NewValue = Round(math.clamp(GivenValue,GivenTable.Min,GivenTable.Max),GivenTable.RoundTo)
                     SliderHolder.Value = NewValue
                     SliderValue.Text = tostring(NewValue)..(GivenTable.Suffix and " "..GivenTable.Suffix or "")
-                    TweenService:Create(SecondSliderFrame,TweenInfo.new(0.1),{Size = UDim2.fromScale((GivenTable.Max>GivenTable.Min) and math.clamp((NewValue-GivenTable.Min)/(GivenTable.Max-GivenTable.Min),0,1) or 0,1)}):Play()
-                    GivenTable.Callback(NewValue)
+                    TweenService:Create(SecondSliderFrame,TweenInfo.new(0.1),{Size = UDim2.fromScale((GivenTable.Max>GivenTable.Min) and math.clamp((NewValue-GivenTable.Min)/(GivenTable.Max-GivenTable.Min),0,1) or 0,1)}):Play();
+                    (GivenTable.Callback or function() end)(NewValue)
                 end
                 local function TrackMove(CursorX)
                     local FrameSize,FramePosition = SliderFrame.AbsoluteSize.X,SliderFrame.AbsolutePosition.X if FrameSize<=0 then return end
@@ -1951,19 +1871,19 @@ function JustALibrary:CreateWindow(GivenName)
                 end
 
                 local IsSliderDragging = false
-                SliderFakeFrame.InputBegan:Connect(function(Input)
-                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                table.insert(Connections,SliderFakeFrame.InputBegan:Connect(function(Input)
+                    if SliderFakeFrame.Interactable and (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) then
                         IsSliderDragging = true IsElementDragging = true TrackMove(Input.Position.X)
                     end
-                end)
-                UserInputService.InputChanged:Connect(function(Input)
-                    if IsSliderDragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
+                end))
+                table.insert(Connections,UserInputService.InputChanged:Connect(function(Input)
+                    if SliderFakeFrame.Interactable and IsSliderDragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
                         TrackMove(Input.Position.X)
                     end
-                end)
-                UserInputService.InputEnded:Connect(function(Input)
+                end))
+                table.insert(Connections,UserInputService.InputEnded:Connect(function(Input)
                     if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then IsSliderDragging = false IsElementDragging = false end
-                end)
+                end))
 
                 function SliderHolder:SetText(Text)
                     SliderName.Text = Text or "Slider"
@@ -1974,13 +1894,13 @@ function JustALibrary:CreateWindow(GivenName)
                 function SliderHolder:SetDisabled(Boolean)
                     SliderFakeFrame.Interactable = not Boolean
                     if SliderFakeFrame.Interactable then
-                        TweenService:Create(SliderName,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(225,225,225)}):Play()
-                        TweenService:Create(SliderValue,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(225,225,225)}):Play()
-                        TweenService:Create(SliderFakeFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(225,225,225)}):Play()
+                        TweenService:Create(SliderName,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
+                        TweenService:Create(SliderValue,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(255,255,255)}):Play()
+                        TweenService:Create(SecondSliderFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(255,255,255)}):Play()
                     else
                         TweenService:Create(SliderName,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(125,125,125)}):Play()
                         TweenService:Create(SliderValue,TweenInfo.new(0.25),{TextColor3 = Color3.fromRGB(125,125,125)}):Play()
-                        TweenService:Create(SliderFakeFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(125,125,125)}):Play()
+                        TweenService:Create(SecondSliderFrame,TweenInfo.new(0.25),{BackgroundColor3 = Color3.fromRGB(125,125,125)}):Play()
                     end
                 end
                 function SliderHolder:SetVisible(Boolean)
@@ -1988,23 +1908,25 @@ function JustALibrary:CreateWindow(GivenName)
                     SliderFakeFrame.Visible = Boolean and not IsMinimized
                 end
                 function SliderHolder:Destroy()
+                    RemoveConnections(SliderHolder)
                     SliderFakeFrame:Destroy()
+                    if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = nil end
                 end
-                JustALibrary.Elements[GivenTable.Index or "Slider"] = SliderHolder
+                if GivenTable.Index then JustALibrary.Elements[GivenTable.Index] = SliderHolder end
                 return SliderHolder
             end
             return ContentBox
         end
-        table.insert(JustALibrary.Tabs,Tab)
+        JustALibrary.Tabs[Tab] = {Tab=TabFrame,Content=TabContentFrame}
         return Tab
     end
     return Window
 end
 
-function SetupSaveManager(GivenTable)
+function SetupSaveManager(GivenTable) -- JustALibrary:SetupSaveManager(GivenTable) патом поменяю
     if not isfolder or not makefolder or not isfile or not listfiles or not readfile or not writefile or not delfile then return end
-    local SaveManager,ConfigName,ImportMode,ImportJSONCode,SelectedConfig,ConfigsDropdown,CurrentAutoload = {},"Config",false
-    if not GivenTable.Tab or not table.find(JustALibrary.Tabs,GivenTable.Tab) or not GivenTable.MainFolderName then return end
+    local SaveManager,ConfigName,ImportMode,ImportJSONCode,SelectedConfig,ConfigsDropdown,CurrentAutoload = {},"",false
+    if not GivenTable.Tab or not JustALibrary.Tabs[GivenTable.Tab] or not GivenTable.MainFolderName then return end
     local MainFolder = isfolder(GivenTable.MainFolderName)
     if not MainFolder then makefolder(GivenTable.MainFolderName) end
     local function RefreshList()
@@ -2041,8 +1963,10 @@ function SetupSaveManager(GivenTable)
                             Config[Index] = {Name = Index,Value = Elements.Value}
                         end
                     end
-                end writefile(GivenTable.MainFolderName.."/"..ConfigName..".lib",HttpService:JSONEncode(Config))
-            end RefreshList() JustALibrary.Elements[GivenTable.MainFolderName.."SaveManagerConfigName"]:SetValue("")
+                end 
+                writefile(GivenTable.MainFolderName.."/"..ConfigName..".lib",HttpService:JSONEncode(Config))
+            end 
+            RefreshList() JustALibrary.Elements[GivenTable.MainFolderName.."SaveManagerConfigName"]:SetValue()
         end
     })
     SaveManagerContentBox:AddToggle({
@@ -2065,8 +1989,8 @@ function SetupSaveManager(GivenTable)
     ConfigsDropdown = SaveManagerContentBox:AddDropdown({
         Text = "Configs list",
         Index = GivenTable.MainFolderName.."SaveManagerConfigsList",
-        MaxVisibleValues = "Auto",
-        Callback = function(Value) SelectedConfig = tostring(Value) end
+        CanDeselect = true,
+        Callback = function(Value) SelectedConfig = Value end
     })
     SaveManagerContentBox:AddButton({
         Text = "Force refresh list",
@@ -2076,8 +2000,16 @@ function SetupSaveManager(GivenTable)
     SaveManagerContentBox:AddButton({
         Text = "Load config",
         Callback = function()
-            if not isfile(GivenTable.MainFolderName.."/"..SelectedConfig) then return end
-            local ConfigData = HttpService:JSONDecode(readfile(GivenTable.MainFolderName.."/"..SelectedConfig))
+            if not SelectedConfig or not isfile(GivenTable.MainFolderName.."/"..SelectedConfig) then return end
+            local Success,ConfigData = pcall(function() return HttpService:JSONDecode(readfile(GivenTable.MainFolderName.."/"..SelectedConfig)) end)
+            if not Success or typeof(ConfigData) ~= "table" then
+                JustALibrary:Notify({
+                    Title = "Save manager",
+                    Content = "Failed to load: corrupted JSON",
+                    Icon = "lucide-file-x"
+                })
+                return
+            end
             for Index,Elements in JustALibrary.Elements do
                 if ConfigData[Index] and ConfigData[Index].Name == Index then task.spawn(function() Elements:SetValue(ConfigData[Index].Value) end) end
             end
@@ -2085,15 +2017,18 @@ function SetupSaveManager(GivenTable)
                 Title = "Save manager",
                 Content = "Loaded config: "..SelectedConfig,
                 Icon = "lucide-file-check"
-            }) JustALibrary.Elements[GivenTable.MainFolderName.."SaveManagerConfigName"]:SetValue("")
+            }) 
+            JustALibrary.Elements[GivenTable.MainFolderName.."SaveManagerConfigName"]:SetValue()
         end
-    }) if GivenTable.Autoload then
-    SaveManagerContentBox:AddButton({
-        Text = "Set as autoload",
-        Callback = function()
-            if not SelectedConfig then return end writefile(GivenTable.MainFolderName.."/Autoload.lib","return '"..SelectedConfig.."'") CurrentAutoload:SetText("Current Autoload: "..SelectedConfig)
-        end
-    }) end
+    }) 
+    if GivenTable.Autoload then
+        SaveManagerContentBox:AddButton({
+            Text = "Set as autoload",
+            Callback = function()
+                if not SelectedConfig then return end writefile(GivenTable.MainFolderName.."/Autoload.lib",SelectedConfig) CurrentAutoload:SetText("Current Autoload: "..SelectedConfig)
+            end
+        })
+    end
     SaveManagerContentBox:AddButton({
         Text = "Export (Copy JSON)",
         Callback = function()
@@ -2105,21 +2040,32 @@ function SetupSaveManager(GivenTable)
         Callback = function()
             if not SelectedConfig then return end delfile(GivenTable.MainFolderName.."/"..SelectedConfig) RefreshList()
         end
-    }) if GivenTable.Autoload then
-    SaveManagerContentBox:AddDivider()
-    CurrentAutoload = SaveManagerContentBox:AddLabel("Current Autoload: None")
-    SaveManagerContentBox:AddButton({
-        Text = "Reset autoload",
-        Callback = function() if isfile(GivenTable.MainFolderName.."/Autoload.lib") then delfile(GivenTable.MainFolderName.."/Autoload.lib") CurrentAutoload:SetText("Current Autoload: None") end end
-    }) end RefreshList()
+    })
+    if GivenTable.Autoload then
+        SaveManagerContentBox:AddDivider()
+        CurrentAutoload = SaveManagerContentBox:AddLabel("Current Autoload: None")
+        SaveManagerContentBox:AddButton({
+            Text = "Reset autoload",
+            Callback = function() if isfile(GivenTable.MainFolderName.."/Autoload.lib") then delfile(GivenTable.MainFolderName.."/Autoload.lib") CurrentAutoload:SetText("Current Autoload: None") end end
+        })
+    end
+    RefreshList()
     if GivenTable.Autoload and isfile(GivenTable.MainFolderName.."/Autoload.lib") then
-        local AutoloadConfigName = loadfile(GivenTable.MainFolderName.."/Autoload.lib")()
+        local AutoloadConfigName = readfile(GivenTable.MainFolderName.."/Autoload.lib")
         if AutoloadConfigName then
             CurrentAutoload:SetText("Current Autoload: "..AutoloadConfigName)
             local FilesPath = listfiles(GivenTable.MainFolderName)
             for _,Path in FilesPath do
                 if string.match(Path,"([^/\\]+)$") == AutoloadConfigName then
-                    local ConfigData = HttpService:JSONDecode(readfile(GivenTable.MainFolderName.."/"..AutoloadConfigName))
+                    local Success,ConfigData = pcall(function() return HttpService:JSONDecode(readfile(GivenTable.MainFolderName.."/"..AutoloadConfigName)) end)
+                    if not Success or typeof(ConfigData) ~= "table" then
+                        JustALibrary:Notify({
+                            Title = "Save manager",
+                            Content = "Failed to load: corrupted JSON",
+                            Icon = "lucide-file-x"
+                        })
+                        return
+                    end
                     for Index,Elements in JustALibrary.Elements do
                         if ConfigData[Index] and ConfigData[Index].Name == Index then task.spawn(function() Elements:SetValue(ConfigData[Index].Value) end) end
                     end
@@ -2127,9 +2073,11 @@ function SetupSaveManager(GivenTable)
                         Title = "Save manager",
                         Content = "Loaded config: "..AutoloadConfigName,
                         Icon = "lucide-file-check"
-                    }) break
+                    })
+                    break
                 end
             end
         end
     end
-end return JustALibrary
+end
+return JustALibrary
