@@ -1659,7 +1659,7 @@ function JustALibrary:CreateWindow(GivenName)
                 end
                 function InputHolder:SetValue(NewValue)
                     Input.Text = NewValue or ""
-                    InputHolder.Value = Input.Text
+                    InputHolder.Value = Input.Text;
                     (GivenTable.Callback or function() end)(Input.Text)
                 end
                 function InputHolder:SetDisabled(Boolean)
