@@ -1,36 +1,41 @@
-local Library = loadfile("JustALibrary.Lua")()
+local Library = loadstring("https://raw.githubusercontent.com/Vector3-new/MyLibrary/refs/heads/main/Library.Lua")()
 
--- 1. Create Main Window (accepts a string)
+-- 1. Create Main Window
 local MainWindow = Library:CreateWindow("Example")
+-- MainWindow:ToggleVisible() -- Toggle window visibility
 
 -- 2. Notifications
 Library:Notify({
     Title = "Welcome",
     Content = "Library has been successfully loaded!",
     Icon = "lucide-bell-ring", -- Uses Lucide icons from your Icons.Lua
+    IconColor3 = Color3.fromRGB(100, 200, 255), -- Color of the timer progress bar
     Time = 5,
     -- Sound = "1234567890", -- Optional Roblox Sound ID
     -- SoundVolume = 1
 })
 
 -- 3. Standalone Draggable Elements (HUD)
-local DraggableLabel = Library:CreateDraggableLabel("Status: Active",UDim2.fromOffset(20, 100))
+local DraggableLabel = Library:CreateDraggableLabel("Status: Active", UDim2.fromOffset(20, 100))
 -- DraggableLabel:SetText("Status: Idle")
 -- DraggableLabel:SetVisible(true)
 -- DraggableLabel:Destroy()
 
-local DraggableButton = Library:CreateDraggableButton("Toggle UI",function() MainWindow:ToggleVisible() end,UDim2.fromOffset(20,140))
+local DraggableButton = Library:CreateDraggableButton("Toggle UI", function()
+    MainWindow:ToggleVisible()
+end, UDim2.fromOffset(20, 140))
+-- DraggableButton:SetText("Hide UI")
 -- DraggableButton:SetVisible(true)
 -- DraggableButton:Destroy()
 
--- 4. Tabs
-local MainTab = MainWindow:AddTab("Main","lucide-home")
-local VisualsTab = MainWindow:AddTab("Visuals","lucide-eye")
-local SettingsTab = MainWindow:AddTab("Settings","lucide-settings")
+-- 4. Tabs (1st argument is ignored, 2nd argument is the icon name)
+local MainTab = MainWindow:AddTab("Main", "lucide-home")
+local VisualsTab = MainWindow:AddTab("Visuals", "lucide-eye")
+local SettingsTab = MainWindow:AddTab("Settings", "lucide-settings")
 
 -- 5. Content Boxes (Sides: "Left" or "Right")
-local LeftBox = MainTab:AddContentBox("General Controls","Left","lucide-sliders")
-local RightBox = MainTab:AddContentBox("Interactive Elements","Right","lucide-box")
+local LeftBox = MainTab:AddContentBox("General Controls", "Left", "lucide-sliders")
+local RightBox = MainTab:AddContentBox("Interactive Elements", "Right", "lucide-box")
 
 -- 6. Elements inside Left ContentBox
 
@@ -45,13 +50,13 @@ local MyDivider = LeftBox:AddDivider()
 -- MyDivider:SetVisible(true)
 -- MyDivider:Destroy()
 
--- Image (accepts 1st argument: Image ID, 2nd argument: Height)
-local MyImage = LeftBox:AddImage("rbxassetid://10822217003",120)
+-- Image (1st argument: Image ID, 2nd argument: Height)
+local MyImage = LeftBox:AddImage("rbxassetid://10822217003", 120)
 -- MyImage:SetImage("rbxassetid://1234567890")
 -- MyImage:SetVisible(true)
 -- MyImage:Destroy()
 
--- Button
+-- Button + KeyPicker (creates a draggable button on mobile)
 local MyButton = LeftBox:AddButton({
     Text = "Trigger Notification",
     Callback = function()
@@ -59,31 +64,35 @@ local MyButton = LeftBox:AddButton({
             Title = "Button Clicked",
             Content = "You pressed the example button!",
             Icon = "lucide-check",
+            IconColor3 = Color3.fromRGB(0, 255, 128),
             Time = 3
         })
     end
-}):AddKeyPicker("ButtonKeybind")
--- MyButton:AddKeyPicker(Index,KeyName)
+})
+-- Store KeyPicker in a separate variable to avoid overwriting MyButton
+local MyButtonBind = MyButton:AddKeyPicker("ButtonKeybind", "F")
 -- MyButton:SetText("New Button Text")
 -- MyButton:SetDisabled(false)
 -- MyButton:SetVisible(true)
 -- MyButton:Destroy()
+-- MyButtonBind:SetValue("G") -- PC only
 
--- Toggle
+-- Toggle + KeyPicker
 local MyToggle = LeftBox:AddToggle({
     Text = "Enable Feature",
-    Index = "ExampleToggle", -- Required if you want SaveManager to save this element
+    Index = "ExampleToggle", -- Required for SaveManager to save this element
     Default = false,
     Callback = function(Value)
-        print("Toggle state changed to:",Value)
+        print("Toggle state changed to:", Value)
     end
-}):AddKeyPicker("ToggleKeybind")
--- MyToggle:AddKeyPicker(Index,KeyName)
+})
+local MyToggleBind = MyToggle:AddKeyPicker("ToggleKeybind", "T")
 -- MyToggle:SetText("Updated Toggle")
 -- MyToggle:SetValue(true)
 -- MyToggle:SetDisabled(false)
 -- MyToggle:SetVisible(true)
 -- MyToggle:Destroy()
+-- MyToggleBind:SetValue("Y") -- PC only
 
 -- 7. Elements inside Right ContentBox
 
@@ -97,9 +106,9 @@ local MySlider = RightBox:AddSlider({
     RoundTo = 0, -- Number of decimal places (0 for integers, 1 for 0.1, etc.)
     Suffix = "studs/s",
     Callback = function(Value)
-        print("Slider value:",Value)
-        if game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") then
-            game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = Value
+        local Character = game:GetService("Players").LocalPlayer.Character
+        if Character and Character:FindFirstChild("Humanoid") then
+            Character.Humanoid.WalkSpeed = Value
         end
     end
 })
@@ -116,9 +125,9 @@ local MyInput = RightBox:AddInput({
     Default = "",
     Placeholder = "Type something here...",
     ClearTextOnFocus = false,
-    Finished = true, -- true = triggers callback only when Enter/unfocused; false = triggers on every keystroke
+    Finished = true, -- true = triggers only on Enter/focus lost; false = triggers on every keystroke
     Callback = function(Value)
-        print("Input text:",Value)
+        print("Input text:", Value)
     end
 })
 -- MyInput:SetText("New Input Title")
@@ -127,7 +136,7 @@ local MyInput = RightBox:AddInput({
 -- MyInput:SetVisible(true)
 -- MyInput:Destroy()
 
--- KeyPicker (Keybind)
+-- Standalone KeyPicker (Keybind)
 local MyKeybind = RightBox:AddKeyPicker({
     Text = "Toggle UI Keybind",
     Index = "ToggleUIKeybind",
@@ -146,12 +155,12 @@ local MyKeybind = RightBox:AddKeyPicker({
 local SingleDropdown = RightBox:AddDropdown({
     Text = "Select Mode",
     Index = "ModeDropdown",
-    Values = {"Legit","Rage","Semi-Rage","Visuals Only"},
+    Values = {"Legit", "Rage", "Semi-Rage", "Visuals Only"}, -- Supports strings and Instances (uses .Name)
     Default = "Legit",
     MultiSelection = false,
     CanDeselect = true,
     Callback = function(Value)
-        print("Selected mode:",Value)
+        print("Selected mode:", Value)
     end
 })
 -- SingleDropdown:SetText("New Dropdown Title")
@@ -166,17 +175,18 @@ local SingleDropdown = RightBox:AddDropdown({
 local MultiDropdown = RightBox:AddDropdown({
     Text = "Target Parts",
     Index = "TargetPartsDropdown",
-    Values = {"Head","Torso","Left Arm","Right Arm","Legs"},
+    Values = {"Head", "Torso", "Left Arm", "Right Arm", "Legs"},
     Default = {"Head", "Torso"},
     MultiSelection = true,
     CanDeselect = false, -- Prevents deselecting the last remaining item
     Callback = function(SelectedTable)
-        print("Active targets:",table.concat(SelectedTable, ", "))
+        print("Active targets:", table.concat(SelectedTable, ", "))
     end
 })
+-- MultiDropdown:SetValue({"Head", "Legs"})
 
--- 8. Element Visibility & State Control Example (Visuals Tab)
-local ControlBox = VisualsTab:AddContentBox("Dynamic Controls","Left","lucide-wrench")
+-- 8. Visibility Control & Unload Example (Visuals Tab)
+local ControlBox = VisualsTab:AddContentBox("Dynamic Controls", "Left", "lucide-wrench")
 local SecretLabel = ControlBox:AddLabel("Secret Feature Unlocked!")
 SecretLabel:SetVisible(false)
 
@@ -185,6 +195,13 @@ ControlBox:AddToggle({
     Default = false,
     Callback = function(State)
         SecretLabel:SetVisible(State)
+    end
+})
+
+ControlBox:AddButton({
+    Text = "Unload Library",
+    Callback = function()
+        Library:Unload() -- Destroys GUI, blur effect, and disconnects all events
     end
 })
 
