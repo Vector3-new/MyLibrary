@@ -643,8 +643,8 @@ function JustALibrary:CreateWindow(GivenName)
         local TabContentScrollingFrame = New({
             Parent = TabContentFrame,
             Name = "TabContentScrollingFrame",
-            Size = UDim2.new(0.5,0,1,-10),
-            Position = UDim2.fromOffset(5,0),
+            Size = UDim2.new(0.5,-7,1,-10),
+            Position = UDim2.fromOffset(5,5),
             ScrollingConfig = {ScrollingDirection = "Y"},
             ListLayoutConfig = {Padding = UDim.new(0,4),SortOrder = Enum.SortOrder.LayoutOrder},
             Visible = true
@@ -653,8 +653,8 @@ function JustALibrary:CreateWindow(GivenName)
             Parent = TabContentFrame,
             Name = "SecondTabContentScrollingFrame",
             AnchorPoint = Vector2.new(1,0),
-            Size = UDim2.new(0.5,0,1,-10),
-            Position = UDim2.new(1,-5,0,0),
+            Size = UDim2.new(0.5,-7,1,-10),
+            Position = UDim2.new(1,-5,0,5),
             ScrollingConfig = {ScrollingDirection = "Y"},
             ListLayoutConfig = {Padding = UDim.new(0,4),SortOrder = Enum.SortOrder.LayoutOrder},
             Visible = true
@@ -1317,7 +1317,6 @@ function JustALibrary:CreateWindow(GivenName)
                     CornerRadius = 8,
                     PaddingConfig = {Bottom = 5,Top = 5,Left = 6,Right = 5},
                     ListLayoutConfig = {Padding = UDim.new(0,5),SortOrder = Enum.SortOrder.LayoutOrder,HorizontalAlignment = Enum.HorizontalAlignment.Center},
-                    ZIndex = 2,
                     Visible = false
                 })
 
