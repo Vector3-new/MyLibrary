@@ -643,7 +643,7 @@ function JustALibrary:CreateWindow(GivenName)
         local TabContentScrollingFrame = New({
             Parent = TabContentFrame,
             Name = "TabContentScrollingFrame",
-            Size = UDim2.new(0.5,-7,1,-10),
+            Size = UDim2.new(0.5,0,1,-10),
             Position = UDim2.fromOffset(5,0),
             ScrollingConfig = {ScrollingDirection = "Y"},
             ListLayoutConfig = {Padding = UDim.new(0,4),SortOrder = Enum.SortOrder.LayoutOrder},
@@ -653,7 +653,7 @@ function JustALibrary:CreateWindow(GivenName)
             Parent = TabContentFrame,
             Name = "SecondTabContentScrollingFrame",
             AnchorPoint = Vector2.new(1,0),
-            Size = UDim2.new(0.5,-7,1,-10),
+            Size = UDim2.new(0.5,0,1,-10),
             Position = UDim2.new(1,-5,0,0),
             ScrollingConfig = {ScrollingDirection = "Y"},
             ListLayoutConfig = {Padding = UDim.new(0,4),SortOrder = Enum.SortOrder.LayoutOrder},
@@ -1061,6 +1061,7 @@ function JustALibrary:CreateWindow(GivenName)
                 local SecondToggleButtonFrame = New({
                     Parent = ToggleButtonFrame,
                     Name = "SecondToggleButtonFrame",
+					BackgroundTransparency = 0,
                     BackgroundColor3 = Color3.fromRGB(255,255,255),
                     Size = UDim2.fromScale(0.5,1),
                     Position = ToggleHolder.Value and UDim2.fromScale(0.5,0) or UDim2.fromScale(0,0),
