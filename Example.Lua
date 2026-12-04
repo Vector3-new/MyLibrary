@@ -1,4 +1,4 @@
-local Library = loadstring("https://raw.githubusercontent.com/Vector3-new/MyLibrary/refs/heads/main/Library.Lua")()
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/Vector3-new/MyLibrary/refs/heads/main/Library.Lua"))()
 
 -- 1. Create Main Window
 local MainWindow = Library:CreateWindow("Example")
