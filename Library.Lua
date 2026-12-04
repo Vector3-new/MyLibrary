@@ -268,7 +268,7 @@ function JustALibrary:Notify(GivenTable)
     local NotificationTimeFrame = New({
         Parent = NotificationFrame,
         Name = "NotificationTime",
-        BackgroundColor3 = GivenTable.IconColor3 or Color3.fromRGB(255,255,255),
+        BackgroundColor3 = Color3.fromRGB(255,255,255),
         BackgroundTransparency = 0,
         LayoutOrder = #(NotificationFrame:GetChildren()),
         Size = UDim2.new(0,0,0,3),
