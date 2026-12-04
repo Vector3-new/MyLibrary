@@ -9,7 +9,6 @@ Library:Notify({
     Title = "Welcome",
     Content = "Library has been successfully loaded!",
     Icon = "lucide-bell-ring", -- Uses Lucide icons from your Icons.Lua
-    IconColor3 = Color3.fromRGB(100, 200, 255), -- Color of the timer progress bar
     Time = 5,
     -- Sound = "1234567890", -- Optional Roblox Sound ID
     -- SoundVolume = 1
