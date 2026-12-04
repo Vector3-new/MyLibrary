@@ -64,7 +64,6 @@ local MyButton = LeftBox:AddButton({
             Title = "Button Clicked",
             Content = "You pressed the example button!",
             Icon = "lucide-check",
-            IconColor3 = Color3.fromRGB(0, 255, 128),
             Time = 3
         })
     end
